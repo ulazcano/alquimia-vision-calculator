@@ -62,9 +62,7 @@ export default function Tab1({ state, patch, infra }: Props) {
         pipeline: { ...pipeline, ...preset },
       });
     } else {
-      // Recalculate camera total
-      const total = updated.reduce((s, e) => s + e.cameras, 0);
-      patch({ events: updated, cameras: { ...cameras, total } });
+      patch({ events: updated });
     }
   };
 
@@ -74,19 +72,14 @@ export default function Tab1({ state, patch, infra }: Props) {
       name: "",
       observationPrompt: "",
       decisionPrompt: "",
-      cameras: 1,
       estimatedFrequency: 1,
       urgency: "medium",
     };
-    const updated = [...events, newEvt];
-    const total = updated.reduce((s, e) => s + e.cameras, 0);
-    patch({ events: updated, cameras: { ...cameras, total } });
+    patch({ events: [...events, newEvt] });
   };
 
   const removeEvent = (id: string) => {
-    const updated = events.filter((e) => e.id !== id);
-    const total = updated.reduce((s, e) => s + e.cameras, 0);
-    patch({ events: updated, cameras: { ...cameras, total } });
+    patch({ events: events.filter((e) => e.id !== id) });
     setExpandedEvents((prev) => {
       const next = new Set(prev);
       next.delete(id);
@@ -261,11 +254,8 @@ export default function Tab1({ state, patch, infra }: Props) {
                 <th className="pb-2 pr-2">
                   <span className="flex items-center gap-1.5">Name <Tip text="Short name for the event to detect (e.g. 'Person with hood')" /></span>
                 </th>
-                <th className="pb-2 pr-2 w-24">
-                  <span className="flex items-center gap-1.5">Cameras <Tip text="Number of cameras monitoring this event. Total cameras = sum of all events. Range: 1-100" /></span>
-                </th>
                 <th className="pb-2 pr-2 w-32">
-                  <span className="flex items-center gap-1.5">Freq (evt/hr) <Tip text="Expected events per hour per camera. Higher = more evidence storage. Range: 0.1-50" /></span>
+                  <span className="flex items-center gap-1.5">Freq (evt/hr/cam) <Tip text="Expected events per hour per camera for this event type. Total = freq × cameras. Range: 0.1-50" /></span>
                 </th>
                 <th className="pb-2 pr-2 w-32">
                   <span className="flex items-center gap-1.5">Urgency <Tip text="Detection urgency. Critical=fastest response (<10s), Low=most efficient. Auto-adjusts pipeline parameters" /></span>
@@ -297,9 +287,9 @@ export default function Tab1({ state, patch, infra }: Props) {
               + Add Event
             </button>
             <span className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
-              Total cameras:{" "}
+              {events.length} event{events.length !== 1 ? "s" : ""} monitored by{" "}
               <span className="font-semibold" style={{ color: "var(--color-text)" }}>
-                {cameras.total}
+                {cameras.total} cameras
               </span>
             </span>
           </div>
@@ -311,6 +301,15 @@ export default function Tab1({ state, patch, infra }: Props) {
             A3. Camera Configuration
           </h3>
           <div className="grid grid-cols-3 gap-4">
+            <Label text="Number of cameras" tip="Total cameras in the deployment. All events are monitored by all cameras. Range: 1-500">
+              <NumField
+                value={cameras.total}
+                onChange={(v) => patchCameras({ total: v })}
+                min={1}
+                max={500}
+                step={1}
+              />
+            </Label>
             <Label text="Resolution" tip="Camera capture resolution. Higher = more tokens, more bandwidth, better detection. Default: 1280x720">
               <Select
                 value={cameras.resolution}
@@ -990,15 +989,6 @@ function EventRow({
             placeholder="Event name"
             value={evt.name}
             onChange={(v) => onChange({ name: v })}
-          />
-        </td>
-        <td className="py-2 pr-2">
-          <NumField
-            value={evt.cameras}
-            onChange={(v) => onChange({ cameras: v })}
-            min={1}
-            max={100}
-            step={1}
           />
         </td>
         <td className="py-2 pr-2">

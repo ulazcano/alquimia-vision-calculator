@@ -3,8 +3,7 @@ export interface EventDefinition {
   name: string;
   observationPrompt: string;
   decisionPrompt: string;
-  cameras: number;
-  estimatedFrequency: number; // events per hour
+  estimatedFrequency: number; // events per hour per camera
   urgency: "critical" | "high" | "medium" | "low";
 }
 

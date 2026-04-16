@@ -145,7 +145,6 @@ export const DEFAULT_STATE: ProjectState = {
         "Describe what you see: number of people, what they are wearing (especially hoods, hats, masks), their behavior.",
       decisionPrompt:
         "You are a security system. Detect if any person has a hood up covering their head. If detected, set event_detected=true, severity=high.",
-      cameras: 4,
       estimatedFrequency: 2,
       urgency: "high",
     },

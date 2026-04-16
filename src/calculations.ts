@@ -39,8 +39,10 @@ export function calculateInfra(state: ProjectState): InfraRequirements {
   const eventsPerPrompt = cam.eventsPerPrompt || 12;
   const promptGroups = Math.max(1, Math.ceil(totalEvents / eventsPerPrompt));
 
-  const totalEventRate = events.reduce((sum, e) => sum + e.estimatedFrequency * e.cameras, 0);
-  const eventRatePerCamera = N > 0 ? totalEventRate / N : 0;
+  // Event rate: each camera sees all events at their respective frequencies
+  const eventFreqSum = events.reduce((sum, e) => sum + e.estimatedFrequency, 0);
+  const totalEventRate = N * eventFreqSum; // total events/hour across all cameras
+  const eventRatePerCamera = eventFreqSum;
 
   // --- Token calculations ---
   // Each prompt group adds ~30 tokens to the system prompt per event in that group.
