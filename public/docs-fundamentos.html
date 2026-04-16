@@ -1,0 +1,1738 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Argos Sizing Calculator — Fundamentos Teoricos</title>
+
+<!-- MathJax for LaTeX rendering -->
+<script>
+  window.MathJax = {
+    tex: {
+      inlineMath: [['\\(', '\\)']],
+      displayMath: [['\\[', '\\]']],
+      macros: {
+        Bf: '{B_f}',
+        Bs: '{B_s}',
+        Sf: '{S_f}',
+        Tvlm: '{T_{\\text{vlm}}}',
+        Tllm: '{T_{\\text{llm}}}',
+        Erate: '{E_{\\text{rate}}}',
+        tokvlm: '{\\tau_{\\text{out}}^{\\text{vlm}}}',
+        tokllm: '{\\tau_{\\text{out}}^{\\text{llm}}}',
+        tokimg: '{\\tau_{\\text{img}}}'
+      }
+    },
+    svg: {
+      fontCache: 'global'
+    },
+    startup: {
+      ready: () => {
+        MathJax.startup.defaultReady();
+        MathJax.startup.promise.then(() => {
+          document.body.classList.add('mathjax-ready');
+        });
+      }
+    }
+  };
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js" async></script>
+
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+  :root {
+    --bg-primary: #0a0e1a;
+    --bg-secondary: #111827;
+    --bg-card: #1a2035;
+    --bg-card-hover: #1f2847;
+    --accent-blue: #3b82f6;
+    --accent-cyan: #06b6d4;
+    --accent-purple: #8b5cf6;
+    --accent-green: #10b981;
+    --accent-orange: #f59e0b;
+    --accent-red: #ef4444;
+    --accent-pink: #ec4899;
+    --text-primary: #f1f5f9;
+    --text-secondary: #94a3b8;
+    --text-muted: #64748b;
+    --border: #1e293b;
+    --gradient-1: linear-gradient(135deg, #3b82f6, #8b5cf6);
+    --gradient-2: linear-gradient(135deg, #06b6d4, #10b981);
+    --gradient-3: linear-gradient(135deg, #f59e0b, #ef4444);
+    --gradient-4: linear-gradient(135deg, #ec4899, #8b5cf6);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  /* Embedded mode: no scroll snap, no nav */
+  body.embedded nav { display: none; }
+  body.embedded .slide { min-height: auto; scroll-snap-align: none; padding: 3rem 2rem; }
+  body.embedded .slide-number { top: 1.5rem; }
+  body.embedded .title-slide { min-height: 50vh; }
+  body.embedded .scroll-hint { display: none; }
+
+  body {
+    font-family: 'Inter', -apple-system, sans-serif;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    overflow-x: hidden;
+  }
+
+  /* MathJax color override for dark theme */
+  mjx-container svg { color: var(--text-primary) !important; }
+  mjx-container[jax="SVG"] { direction: ltr; }
+
+  /* Navigation */
+  nav {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 1000;
+    background: rgba(10, 14, 26, 0.85);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 2rem;
+    display: flex;
+    align-items: center;
+    height: 60px;
+    gap: 1rem;
+  }
+
+  nav .logo {
+    font-weight: 800;
+    font-size: 1.1rem;
+    background: var(--gradient-1);
+    background-clip: text;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+  }
+
+  nav .nav-links {
+    display: flex;
+    gap: 0.25rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+    flex: 1;
+  }
+
+  nav .nav-links::-webkit-scrollbar { display: none; }
+
+  nav a {
+    color: var(--text-muted);
+    text-decoration: none;
+    font-size: 0.75rem;
+    font-weight: 500;
+    padding: 0.4rem 0.7rem;
+    border-radius: 6px;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+
+  nav a:hover, nav a.active {
+    color: var(--text-primary);
+    background: rgba(59, 130, 246, 0.15);
+  }
+
+  /* Slides */
+  .slide {
+    min-height: 100vh;
+    scroll-snap-align: start;
+    padding: 80px 2rem 3rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    max-width: 1200px;
+    margin: 0 auto;
+    position: relative;
+  }
+
+  .slide-number {
+    position: absolute;
+    top: 80px;
+    right: 2rem;
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    font-family: 'JetBrains Mono', monospace;
+    letter-spacing: 0.05em;
+  }
+
+  /* Title slide */
+  .title-slide {
+    text-align: center;
+    justify-content: center;
+    align-items: center;
+  }
+
+  .title-slide h1 {
+    font-size: clamp(2.5rem, 6vw, 4.5rem);
+    font-weight: 900;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+    background: linear-gradient(135deg, #f1f5f9 0%, #94a3b8 100%);
+    background-clip: text;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 1.5rem;
+  }
+
+  .title-slide .subtitle {
+    font-size: 1.3rem;
+    color: var(--text-secondary);
+    font-weight: 300;
+    max-width: 700px;
+    line-height: 1.6;
+  }
+
+  .title-slide .badge {
+    display: inline-block;
+    margin-top: 2rem;
+    padding: 0.5rem 1.5rem;
+    border-radius: 100px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    background: var(--gradient-1);
+    color: white;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  /* Section headers */
+  h2 {
+    font-size: 2.2rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    margin-bottom: 0.5rem;
+    line-height: 1.2;
+  }
+
+  h2 .accent {
+    background: var(--gradient-1);
+    background-clip: text;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  h2 .accent-cyan {
+    background: var(--gradient-2);
+    background-clip: text;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  h2 .accent-orange {
+    background: var(--gradient-3);
+    background-clip: text;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  h2 .accent-pink {
+    background: var(--gradient-4);
+    background-clip: text;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .section-desc {
+    color: var(--text-secondary);
+    font-size: 1.05rem;
+    margin-bottom: 2rem;
+    max-width: 700px;
+    line-height: 1.7;
+  }
+
+  h3 {
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    margin-bottom: 0.75rem;
+    margin-top: 1.5rem;
+  }
+
+  /* Cards */
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 1.25rem;
+    margin-top: 1.5rem;
+  }
+
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 1.5rem;
+    transition: all 0.3s ease;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: var(--gradient-1);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  .card:hover { background: var(--bg-card-hover); transform: translateY(-2px); }
+  .card:hover::before { opacity: 1; }
+
+  .card-icon { font-size: 2rem; margin-bottom: 0.75rem; display: block; }
+
+  .card h4 { font-size: 0.95rem; font-weight: 700; margin-bottom: 0.5rem; color: var(--text-primary); }
+  .card p { font-size: 0.85rem; color: var(--text-secondary); line-height: 1.6; }
+
+  /* Flow diagram */
+  .flow {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin: 1.5rem 0;
+    justify-content: center;
+  }
+
+  .flow-step {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 0.75rem 1.25rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-align: center;
+    min-width: 140px;
+  }
+
+  .flow-step.highlight {
+    border-color: var(--accent-blue);
+    background: rgba(59, 130, 246, 0.1);
+  }
+
+  .flow-arrow { color: var(--accent-blue); font-size: 1.2rem; font-weight: 700; }
+
+  /* Formula blocks */
+  .formula-block {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.5rem 1.5rem 1.5rem 2rem;
+    margin: 1rem 0;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .formula-block::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 4px;
+    background: var(--gradient-1);
+  }
+
+  .formula-block.green::before { background: var(--gradient-2); }
+  .formula-block.orange::before { background: var(--gradient-3); }
+  .formula-block.pink::before { background: var(--gradient-4); }
+
+  .formula-label {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--accent-blue);
+    font-weight: 700;
+    margin-bottom: 0.75rem;
+  }
+
+  .formula-block.green .formula-label { color: var(--accent-green); }
+  .formula-block.orange .formula-label { color: var(--accent-orange); }
+  .formula-block.pink .formula-label { color: var(--accent-pink); }
+
+  .formula-note {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    margin-top: 0.75rem;
+    line-height: 1.6;
+    font-style: italic;
+  }
+
+  /* Formula legend: expression definitions under formulas */
+  .formula-legend {
+    margin-top: 0.75rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid rgba(255,255,255,0.06);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2rem 1.5rem;
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    line-height: 1.8;
+  }
+
+  .formula-legend .leg-item {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.35rem;
+    white-space: nowrap;
+  }
+
+  .formula-legend .leg-item .leg-expr {
+    color: var(--accent-cyan);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.68rem;
+  }
+
+  .formula-legend .leg-item .leg-sep {
+    color: var(--text-muted);
+    opacity: 0.5;
+  }
+
+  .formula-legend .leg-item .leg-name {
+    color: var(--text-secondary);
+  }
+
+  /* Compact legend variant for cards */
+  .formula-legend-compact {
+    margin-top: 0.5rem;
+    font-size: 0.68rem;
+    color: var(--text-muted);
+    line-height: 1.7;
+  }
+
+  .formula-legend-compact .leg-item {
+    display: inline;
+  }
+
+  .formula-legend-compact .leg-item + .leg-item::before {
+    content: '  ·  ';
+    color: rgba(255,255,255,0.15);
+  }
+
+  .formula-where {
+    margin-top: 0.75rem;
+    font-size: 0.82rem;
+    color: var(--text-secondary);
+    line-height: 2;
+  }
+
+  .formula-where .where-label {
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    font-size: 0.65rem;
+    letter-spacing: 0.1em;
+    display: block;
+    margin-bottom: 0.25rem;
+  }
+
+  /* Math display overrides */
+  .math-display {
+    padding: 0.5rem 0;
+    overflow-x: auto;
+  }
+
+  .math-display mjx-container {
+    font-size: 115% !important;
+  }
+
+  .math-inline mjx-container {
+    font-size: 100% !important;
+  }
+
+  /* Tables */
+  .table-wrap {
+    overflow-x: auto;
+    margin: 1rem 0;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.82rem;
+  }
+
+  thead { background: rgba(59, 130, 246, 0.08); }
+
+  th {
+    text-align: left;
+    padding: 0.75rem 1rem;
+    font-weight: 600;
+    color: var(--accent-blue);
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+
+  td {
+    padding: 0.65rem 1rem;
+    border-bottom: 1px solid rgba(30, 41, 59, 0.5);
+    color: var(--text-secondary);
+    vertical-align: middle;
+  }
+
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(59, 130, 246, 0.03); }
+
+  td code {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.78rem;
+    color: var(--accent-cyan);
+    background: rgba(6, 182, 212, 0.1);
+    padding: 0.15em 0.4em;
+    border-radius: 4px;
+  }
+
+  td strong { color: var(--text-primary); font-weight: 600; }
+
+  /* Info boxes */
+  .info-box {
+    background: rgba(59, 130, 246, 0.08);
+    border: 1px solid rgba(59, 130, 246, 0.2);
+    border-radius: 12px;
+    padding: 1.25rem;
+    margin: 1rem 0;
+    font-size: 0.88rem;
+    color: var(--text-secondary);
+    line-height: 1.7;
+  }
+
+  .info-box.warn {
+    background: rgba(245, 158, 11, 0.08);
+    border-color: rgba(245, 158, 11, 0.2);
+  }
+
+  .info-box.success {
+    background: rgba(16, 185, 129, 0.08);
+    border-color: rgba(16, 185, 129, 0.2);
+  }
+
+  .info-box strong { color: var(--text-primary); }
+
+  /* Metric highlight */
+  .metric {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1rem 1.5rem;
+    min-width: 120px;
+  }
+
+  .metric-value {
+    font-size: 1.8rem;
+    font-weight: 800;
+    background: var(--gradient-1);
+    background-clip: text;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .metric-label {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-top: 0.25rem;
+  }
+
+  .metrics-row {
+    display: flex;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin: 1.5rem 0;
+    justify-content: center;
+  }
+
+  /* Two column layout */
+  .two-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+    margin: 1rem 0;
+  }
+
+  @media (max-width: 768px) {
+    .two-col { grid-template-columns: 1fr; }
+    .slide { padding: 80px 1rem 2rem; }
+    h2 { font-size: 1.6rem; }
+    .flow { flex-direction: column; }
+    .flow-arrow { transform: rotate(90deg); }
+  }
+
+  /* Tags */
+  .tag {
+    display: inline-block;
+    font-size: 0.65rem;
+    font-weight: 600;
+    padding: 0.2em 0.6em;
+    border-radius: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .tag-blue { background: rgba(59,130,246,0.15); color: var(--accent-blue); }
+  .tag-green { background: rgba(16,185,129,0.15); color: var(--accent-green); }
+  .tag-orange { background: rgba(245,158,11,0.15); color: var(--accent-orange); }
+  .tag-red { background: rgba(239,68,68,0.15); color: var(--accent-red); }
+  .tag-purple { background: rgba(139,92,246,0.15); color: var(--accent-purple); }
+
+  .divider { height: 1px; background: var(--border); margin: 2rem 0; }
+
+  /* Styled list */
+  .styled-list { list-style: none; margin: 1rem 0; }
+  .styled-list li {
+    padding: 0.5rem 0 0.5rem 1.5rem;
+    position: relative;
+    color: var(--text-secondary);
+    font-size: 0.9rem;
+    line-height: 1.6;
+  }
+  .styled-list li::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0.85rem;
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--accent-blue);
+  }
+
+  /* Footer */
+  .footer {
+    text-align: center;
+    padding: 3rem 2rem;
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    border-top: 1px solid var(--border);
+  }
+
+  /* Comparison cards */
+  .comparison {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+    margin: 1.5rem 0;
+  }
+  .comparison .card { text-align: center; }
+  .comparison .card .big-number { font-size: 2rem; font-weight: 800; margin: 0.5rem 0; }
+  .comparison .card .big-number.green { color: var(--accent-green); }
+  .comparison .card .big-number.red { color: var(--accent-red); }
+
+  /* Pipeline visual */
+  .pipeline-visual {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 0.75rem;
+    margin: 1.5rem 0;
+  }
+
+  .pipeline-stage {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1rem;
+    text-align: center;
+  }
+  .pipeline-stage .stage-num {
+    font-size: 0.6rem; font-weight: 700;
+    color: var(--accent-blue);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+  .pipeline-stage .stage-name {
+    font-size: 0.85rem; font-weight: 700;
+    margin: 0.3rem 0;
+    color: var(--text-primary);
+  }
+  .pipeline-stage .stage-detail { font-size: 0.72rem; color: var(--text-muted); }
+
+  /* Scroll indicator */
+  .scroll-hint {
+    position: absolute;
+    bottom: 2rem; left: 50%;
+    transform: translateX(-50%);
+    display: flex; flex-direction: column; align-items: center;
+    gap: 0.5rem;
+    color: var(--text-muted);
+    font-size: 0.7rem;
+    animation: bounce 2s infinite;
+  }
+  @keyframes bounce {
+    0%, 100% { transform: translateX(-50%) translateY(0); }
+    50% { transform: translateX(-50%) translateY(8px); }
+  }
+
+  /* Print */
+  @media print {
+    nav { display: none; }
+    .slide { min-height: auto; page-break-after: always; padding: 2rem; }
+    .scroll-hint { display: none; }
+    body { background: white; color: #1a1a1a; }
+    .card, .formula-block, .table-wrap { border-color: #ddd; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Navigation -->
+<nav>
+  <div class="logo">ARGOS</div>
+  <div class="nav-links">
+    <a href="#intro">Intro</a>
+    <a href="#conceptual">Modelo</a>
+    <a href="#pipeline">Pipeline</a>
+    <a href="#gpu">GPU</a>
+    <a href="#tokens">Tokens</a>
+    <a href="#storage">Storage</a>
+    <a href="#compute">Computo</a>
+    <a href="#network">Red</a>
+    <a href="#latency">Latencia</a>
+    <a href="#urgency">Urgencia</a>
+    <a href="#frames">Frames</a>
+    <a href="#hardware">Hardware</a>
+    <a href="#costs">Costos</a>
+    <a href="#cloud">vs Cloud</a>
+    <a href="#validation">Validacion</a>
+    <a href="#summary">Resumen</a>
+  </div>
+</nav>
+
+<!-- ==================== SLIDE 1: Title ==================== -->
+<section class="slide title-slide" id="intro">
+  <div class="slide-number">01 / 16</div>
+  <h1>Argos Sizing &amp; Cost Calculator</h1>
+  <p class="subtitle">
+    Fundamentos teoricos, formulas y supuestos del motor de calculo
+    para dimensionamiento de infraestructura y costeo de despliegues de videovigilancia inteligente.
+  </p>
+  <span class="badge">Documento Tecnico &mdash; Abril 2026</span>
+  <div class="scroll-hint">
+    <span>Scroll para continuar</span>
+    <span style="font-size:1.2rem">&#8595;</span>
+  </div>
+</section>
+
+<!-- ==================== SLIDE 2: Modelo Conceptual ==================== -->
+<section class="slide" id="conceptual">
+  <div class="slide-number">02 / 16</div>
+  <h2>Modelo <span class="accent">Conceptual</span></h2>
+  <p class="section-desc">
+    Argos traduce requerimientos de vigilancia en especificaciones de infraestructura.
+    Cada despliegue se modela como un <strong>caso de uso</strong> compuesto por eventos a detectar.
+  </p>
+
+  <div class="flow">
+    <div class="flow-step">Eventos a detectar</div>
+    <span class="flow-arrow">&#10140;</span>
+    <div class="flow-step">Parametros del pipeline</div>
+    <span class="flow-arrow">&#10140;</span>
+    <div class="flow-step highlight">Requerimientos de infra</div>
+    <span class="flow-arrow">&#10140;</span>
+    <div class="flow-step">Hardware especifico</div>
+    <span class="flow-arrow">&#10140;</span>
+    <div class="flow-step">Costo total (TCO)</div>
+  </div>
+
+  <div class="cards" style="margin-top:2rem">
+    <div class="card">
+      <span class="card-icon">&#127909;</span>
+      <h4>Caso de Uso</h4>
+      <p>Un despliegue completo de Argos: \(N\) camaras observando \(M\) eventos, con parametros de pipeline que determinan la frecuencia y profundidad del analisis.</p>
+    </div>
+    <div class="card">
+      <span class="card-icon">&#9888;&#65039;</span>
+      <h4>Evento</h4>
+      <p>Unidad central del sistema. Se define por: que buscar, en cuantas camaras, a que frecuencia, con que frecuencia ocurre, y que nivel de respuesta requiere.</p>
+    </div>
+    <div class="card">
+      <span class="card-icon">&#9881;&#65039;</span>
+      <h4>Pipeline de IA</h4>
+      <p>Cadena VLM + LLM: un modelo de vision observa frames, y un modelo de lenguaje decide si el evento ocurrio. El dimensionamiento parte de esta cadena.</p>
+    </div>
+  </div>
+
+  <div class="info-box" style="margin-top:1.5rem">
+    <strong>Supuesto clave:</strong> Todas las camaras se asumen homogeneas (misma resolucion, bitrate, calidad JPEG). Si hay camaras heterogeneas, se modelan como eventos separados con distintos parametros.
+  </div>
+</section>
+
+<!-- ==================== SLIDE 3: Pipeline de Procesamiento ==================== -->
+<section class="slide" id="pipeline">
+  <div class="slide-number">03 / 16</div>
+  <h2>Pipeline de <span class="accent-cyan">Procesamiento</span></h2>
+  <p class="section-desc">
+    Cada camara alimenta dos etapas de IA con buffers intermedios que acumulan datos antes de invocar los modelos.
+  </p>
+
+  <div class="pipeline-visual">
+    <div class="pipeline-stage">
+      <div class="stage-num">Etapa 1</div>
+      <div class="stage-name">Captura</div>
+      <div class="stage-detail">Frame cada \(f\) seg por camara via RTSP</div>
+    </div>
+    <div class="pipeline-stage">
+      <div class="stage-num">Etapa 2</div>
+      <div class="stage-name">Buffer VLM</div>
+      <div class="stage-detail">Acumula \(B_f\) frames antes de invocar VLM</div>
+    </div>
+    <div class="pipeline-stage">
+      <div class="stage-num">Etapa 3</div>
+      <div class="stage-name">Observacion (VLM)</div>
+      <div class="stage-detail">Vision-Language Model describe cada frame</div>
+    </div>
+    <div class="pipeline-stage">
+      <div class="stage-num">Etapa 4</div>
+      <div class="stage-name">Buffer LLM</div>
+      <div class="stage-detail">Acumula \(B_s\) stories antes de invocar LLM</div>
+    </div>
+    <div class="pipeline-stage">
+      <div class="stage-num">Etapa 5</div>
+      <div class="stage-name">Decision (LLM)</div>
+      <div class="stage-detail">Language Model decide si el evento ocurrio</div>
+    </div>
+    <div class="pipeline-stage">
+      <div class="stage-num">Etapa 6</div>
+      <div class="stage-name">Alerta + Evidencia</div>
+      <div class="stage-detail">Notificacion, clip de video, registro en DB</div>
+    </div>
+  </div>
+
+  <div class="two-col">
+    <div class="formula-block">
+      <div class="formula-label">Variables del Pipeline</div>
+      <div class="table-wrap" style="border:none;margin:0">
+        <table style="font-size:0.85rem">
+          <tbody>
+            <tr><td style="border:none;padding:0.3rem 0.5rem">\(f\)</td><td style="border:none;padding:0.3rem 0.5rem">Frame interval (segundos entre capturas)</td></tr>
+            <tr><td style="border:none;padding:0.3rem 0.5rem">\(B_f\)</td><td style="border:none;padding:0.3rem 0.5rem">Frame batch size (frames por invocacion VLM)</td></tr>
+            <tr><td style="border:none;padding:0.3rem 0.5rem">\(B_s\)</td><td style="border:none;padding:0.3rem 0.5rem">Stories batch size (stories por invocacion LLM)</td></tr>
+            <tr><td style="border:none;padding:0.3rem 0.5rem">\(N\)</td><td style="border:none;padding:0.3rem 0.5rem">Total de camaras</td></tr>
+            <tr><td style="border:none;padding:0.3rem 0.5rem">\(T\)</td><td style="border:none;padding:0.3rem 0.5rem">Horas de operacion por dia</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="formula-block green">
+      <div class="formula-label">Frecuencia de Invocaciones</div>
+      <div class="math-display">
+        \[
+        \text{calls}_{\text{vlm}} = \frac{3600}{B_f \cdot f} \times B_f = \frac{3600}{f}
+        \]
+      </div>
+      <div class="math-display">
+        \[
+        \text{calls}_{\text{llm}} = \frac{3600}{f \cdot B_s}
+        \]
+      </div>
+      <div class="formula-legend">
+        <span class="leg-item"><span class="leg-expr">\(\text{calls}_{\text{vlm}}\)</span><span class="leg-sep">:</span><span class="leg-name">Invocaciones VLM/hr/cam</span></span>
+        <span class="leg-item"><span class="leg-expr">\(\text{calls}_{\text{llm}}\)</span><span class="leg-sep">:</span><span class="leg-name">Invocaciones LLM/hr/cam</span></span>
+        <span class="leg-item"><span class="leg-expr">\(3600\)</span><span class="leg-sep">:</span><span class="leg-name">Segundos por hora</span></span>
+        <span class="leg-item"><span class="leg-expr">\(B_f\)</span><span class="leg-sep">:</span><span class="leg-name">Frame batch size</span></span>
+        <span class="leg-item"><span class="leg-expr">\(f\)</span><span class="leg-sep">:</span><span class="leg-name">Frame interval (s)</span></span>
+        <span class="leg-item"><span class="leg-expr">\(B_s\)</span><span class="leg-sep">:</span><span class="leg-name">Stories batch size</span></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="info-box">
+    <strong>Supuesto:</strong> Cada frame genera exactamente una "story" (descripcion del VLM). El VLM se invoca con \(B_f\) frames a la vez, y genera \(B_f\) stories. El LLM recibe \(B_s\) stories y produce una decision.
+  </div>
+</section>
+
+<!-- ==================== SLIDE 4: Capacidad GPU ==================== -->
+<section class="slide" id="gpu">
+  <div class="slide-number">04 / 16</div>
+  <h2>Capacidad y <span class="accent-orange">Limites del GPU</span></h2>
+  <p class="section-desc">
+    El GPU es el recurso critico. La calculadora valida si el modelo seleccionado puede sostener la carga de \(N\) camaras al frame interval configurado.
+  </p>
+
+  <div class="formula-block orange">
+    <div class="formula-label">Requests por segundo requeridos</div>
+    <div class="math-display">
+      \[
+      R_{\text{vlm}} = \frac{N}{f} \qquad\qquad R_{\text{llm}} = \frac{N}{f \cdot B_s}
+      \]
+    </div>
+    <div class="formula-legend">
+      <span class="leg-item"><span class="leg-expr">\(R_{\text{vlm}}\)</span><span class="leg-sep">:</span><span class="leg-name">Requests VLM por segundo</span></span>
+      <span class="leg-item"><span class="leg-expr">\(R_{\text{llm}}\)</span><span class="leg-sep">:</span><span class="leg-name">Requests LLM por segundo</span></span>
+      <span class="leg-item"><span class="leg-expr">\(N\)</span><span class="leg-sep">:</span><span class="leg-name">Total de camaras</span></span>
+      <span class="leg-item"><span class="leg-expr">\(f\)</span><span class="leg-sep">:</span><span class="leg-name">Frame interval (s)</span></span>
+      <span class="leg-item"><span class="leg-expr">\(B_s\)</span><span class="leg-sep">:</span><span class="leg-name">Stories batch size</span></span>
+    </div>
+  </div>
+
+  <div class="formula-block">
+    <div class="formula-label">Maximo de camaras soportadas por un GPU</div>
+    <div class="math-display">
+      \[
+      N_{\max}^{\text{vlm}} = \frac{\Theta_{\text{gpu}} \cdot f}{\tau_{\text{out}}^{\text{vlm}}} = \frac{\Theta_{\text{gpu}} \cdot f}{115}
+      \]
+    </div>
+    <div class="math-display">
+      \[
+      N_{\max}^{\text{llm}} = \frac{\Theta_{\text{gpu}}^{\text{llm}} \cdot f \cdot B_s}{\tau_{\text{out}}^{\text{llm}}} = \frac{\Theta_{\text{gpu}}^{\text{llm}} \cdot f \cdot B_s}{60}
+      \]
+    </div>
+    <div class="math-display" style="background:rgba(59,130,246,0.05);border-radius:8px;padding:0.75rem;margin-top:0.5rem">
+      \[
+      \boxed{N_{\max} = \min\!\left(N_{\max}^{\text{vlm}},\; N_{\max}^{\text{llm}}\right)}
+      \]
+    </div>
+    <div class="formula-legend">
+      <span class="leg-item"><span class="leg-expr">\(N_{\max}^{\text{vlm}}\)</span><span class="leg-sep">:</span><span class="leg-name">Max camaras (limite VLM)</span></span>
+      <span class="leg-item"><span class="leg-expr">\(N_{\max}^{\text{llm}}\)</span><span class="leg-sep">:</span><span class="leg-name">Max camaras (limite LLM)</span></span>
+      <span class="leg-item"><span class="leg-expr">\(\Theta_{\text{gpu}}\)</span><span class="leg-sep">:</span><span class="leg-name">Throughput GPU (tok/s output)</span></span>
+      <span class="leg-item"><span class="leg-expr">\(f\)</span><span class="leg-sep">:</span><span class="leg-name">Frame interval (s)</span></span>
+      <span class="leg-item"><span class="leg-expr">\(\tau_{\text{out}}^{\text{vlm}}\)</span><span class="leg-sep">:</span><span class="leg-name">Tokens output VLM/req (=115)</span></span>
+      <span class="leg-item"><span class="leg-expr">\(\tau_{\text{out}}^{\text{llm}}\)</span><span class="leg-sep">:</span><span class="leg-name">Tokens output LLM/req (=60)</span></span>
+      <span class="leg-item"><span class="leg-expr">\(B_s\)</span><span class="leg-sep">:</span><span class="leg-name">Stories batch size</span></span>
+      <span class="leg-item"><span class="leg-expr">\(N_{\max}\)</span><span class="leg-sep">:</span><span class="leg-name">Max camaras soportadas (el menor de ambos limites)</span></span>
+    </div>
+  </div>
+
+  <div class="info-box warn">
+    <strong>Umbrales de alerta:</strong><br>
+    &bull; <span class="tag tag-green">OK</span> Utilizacion &lt; 85% &mdash; margen saludable para picos<br>
+    &bull; <span class="tag tag-orange">Warning</span> 85% &ndash; 100% &mdash; sin margen, considerar reducir carga<br>
+    &bull; <span class="tag tag-red">Error</span> &gt; 100% &mdash; GPU insuficiente, pipeline acumula retraso
+  </div>
+
+  <div class="info-box">
+    <strong>Supuestos:</strong> El VLM genera ~115 tokens de output por request (descripcion del frame). El LLM genera ~60 tokens (decision estructurada JSON). La GPU ejecuta VLM y LLM en secuencia sobre el mismo chip (comparten throughput).
+  </div>
+</section>
+
+<!-- ==================== SLIDE 5: Tokens ==================== -->
+<section class="slide" id="tokens">
+  <div class="slide-number">05 / 16</div>
+  <h2>Calculo de <span class="accent">Tokens</span></h2>
+  <p class="section-desc">
+    Los tokens son la unidad de trabajo del GPU y la base del costeo cloud. La calculadora descompone el consumo por hora y por camara.
+  </p>
+
+  <div class="two-col">
+    <div>
+      <div class="formula-block">
+        <div class="formula-label">Tokens VLM / hora / camara</div>
+        <div class="math-display">
+          \[
+          \mathcal{T}_{\text{vlm}} = \frac{3600}{f}\;\bigl(\underbrace{\tau_{\text{img}}}_{550} + \underbrace{25}_{\text{prompt}} + \underbrace{\tau_{\text{out}}^{\text{vlm}}}_{115}\bigr)
+          \]
+        </div>
+        <div class="formula-legend">
+          <span class="leg-item"><span class="leg-expr">\(\mathcal{T}_{\text{vlm}}\)</span><span class="leg-sep">:</span><span class="leg-name">Tokens VLM totales/hr/cam</span></span>
+          <span class="leg-item"><span class="leg-expr">\(3600/f\)</span><span class="leg-sep">:</span><span class="leg-name">Frames capturados por hora</span></span>
+          <span class="leg-item"><span class="leg-expr">\(\tau_{\text{img}}\)</span><span class="leg-sep">:</span><span class="leg-name">Tokens de imagen (=550 @720p)</span></span>
+          <span class="leg-item"><span class="leg-expr">\(25\)</span><span class="leg-sep">:</span><span class="leg-name">Tokens de system prompt</span></span>
+          <span class="leg-item"><span class="leg-expr">\(\tau_{\text{out}}^{\text{vlm}}\)</span><span class="leg-sep">:</span><span class="leg-name">Tokens output generado (=115)</span></span>
+        </div>
+        <div class="formula-note">= 3600 requests/hr &times; 690 tok/req = 2,484,000 tok/hr (con f=1s)</div>
+      </div>
+
+      <div class="formula-block green">
+        <div class="formula-label">Tokens LLM / hora / camara</div>
+        <div class="math-display">
+          \[
+          \mathcal{T}_{\text{llm}} = \frac{3600}{f \cdot B_s}\;\bigl(\underbrace{B_s \cdot 110}_{\text{stories}} + \underbrace{175}_{\text{instr+schema}} + \underbrace{\tau_{\text{out}}^{\text{llm}}}_{60}\bigr)
+          \]
+        </div>
+        <div class="formula-legend">
+          <span class="leg-item"><span class="leg-expr">\(\mathcal{T}_{\text{llm}}\)</span><span class="leg-sep">:</span><span class="leg-name">Tokens LLM totales/hr/cam</span></span>
+          <span class="leg-item"><span class="leg-expr">\(3600/(f \cdot B_s)\)</span><span class="leg-sep">:</span><span class="leg-name">Invocaciones LLM por hora</span></span>
+          <span class="leg-item"><span class="leg-expr">\(B_s \cdot 110\)</span><span class="leg-sep">:</span><span class="leg-name">Tokens de stories en el prompt</span></span>
+          <span class="leg-item"><span class="leg-expr">\(175\)</span><span class="leg-sep">:</span><span class="leg-name">Tokens de instrucciones + schema</span></span>
+          <span class="leg-item"><span class="leg-expr">\(\tau_{\text{out}}^{\text{llm}}\)</span><span class="leg-sep">:</span><span class="leg-name">Tokens output decision JSON (=60)</span></span>
+        </div>
+        <div class="formula-note">= 720 requests/hr &times; 725 tok/req = 522,000 tok/hr (con f=1s, B_s=5)</div>
+      </div>
+    </div>
+
+    <div>
+      <h3>Ejemplo con valores default</h3>
+      <p style="color:var(--text-secondary);font-size:0.85rem;margin-bottom:1rem">
+        \(f=1\text{s},\; B_f=10,\; B_s=5,\) Qwen3-VL-8B @ 720p
+      </p>
+      <div class="metrics-row" style="justify-content:start">
+        <div class="metric">
+          <span class="metric-value">2.48M</span>
+          <span class="metric-label">Tok VLM/hr/cam</span>
+        </div>
+        <div class="metric">
+          <span class="metric-value">522K</span>
+          <span class="metric-label">Tok LLM/hr/cam</span>
+        </div>
+      </div>
+
+      <h3>Composicion de tokens VLM (por request)</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Componente</th><th>Tokens</th><th>%</th></tr></thead>
+          <tbody>
+            <tr><td>Imagen (720p) \(\tau_{\text{img}}\)</td><td><code>550</code></td><td>79.7%</td></tr>
+            <tr><td>System prompt</td><td><code>25</code></td><td>3.6%</td></tr>
+            <tr><td>Output generado \(\tau_{\text{out}}^{\text{vlm}}\)</td><td><code>115</code></td><td>16.7%</td></tr>
+            <tr><td><strong>Total por request</strong></td><td><strong><code>690</code></strong></td><td>100%</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== SLIDE 6: Storage ==================== -->
+<section class="slide" id="storage">
+  <div class="slide-number">06 / 16</div>
+  <h2>Dimensionamiento de <span class="accent-pink">Storage</span></h2>
+  <p class="section-desc">
+    Tres tipos de almacenamiento con distintos patrones de crecimiento: rolling (temporal), persistente (evidencia) y base de datos.
+  </p>
+
+  <div class="cards">
+    <div class="card">
+      <span class="card-icon">&#128196;</span>
+      <h4>MediaMTX (Rolling)</h4>
+      <p>Grabacion circular que se sobreescribe. Tamano fijo.</p>
+      <div class="math-display" style="margin-top:1rem">
+        \[
+        S_{\text{mtx}} = \frac{N \cdot \beta \cdot r_{\min} \cdot 60}{8} \;\text{[MB]}
+        \]
+      </div>
+      <div class="formula-legend-compact">
+        <span class="leg-item">\(S_{\text{mtx}}\): Storage rolling</span>
+        <span class="leg-item">\(N\): Camaras</span>
+        <span class="leg-item">\(\beta\): Bitrate (Mbps)</span>
+        <span class="leg-item">\(r_{\min}\): Retencion (min)</span>
+        <span class="leg-item">\(60\): Seg/min</span>
+        <span class="leg-item">\(/8\): Bits a bytes</span>
+      </div>
+    </div>
+    <div class="card">
+      <span class="card-icon">&#128206;</span>
+      <h4>MinIO (Evidencia)</h4>
+      <p>Clips de eventos detectados. Crece linealmente.</p>
+      <div class="math-display" style="margin-top:1rem">
+        \[
+        S_{\text{minio}} = N \cdot E_{\text{rate}} \cdot T \cdot 365 \cdot Y \cdot 1.35 \;\text{[MB]}
+        \]
+      </div>
+      <div class="formula-legend-compact">
+        <span class="leg-item">\(S_{\text{minio}}\): Storage evidencia</span>
+        <span class="leg-item">\(E_{\text{rate}}\): Eventos/hr/cam</span>
+        <span class="leg-item">\(T\): Horas/dia</span>
+        <span class="leg-item">\(Y\): Horizonte (anios)</span>
+        <span class="leg-item">\(1.35\): MB por clip</span>
+      </div>
+    </div>
+    <div class="card">
+      <span class="card-icon">&#128451;</span>
+      <h4>PostgreSQL (Metadata)</h4>
+      <p>Registros de detecciones. Crece lentamente.</p>
+      <div class="math-display" style="margin-top:1rem">
+        \[
+        S_{\text{pg}} = N \cdot E_{\text{rate}} \cdot T \cdot 365 \cdot Y \cdot 9.4 \;\text{[KB]}
+        \]
+      </div>
+      <div class="formula-legend-compact">
+        <span class="leg-item">\(S_{\text{pg}}\): Storage base de datos</span>
+        <span class="leg-item">\(E_{\text{rate}}\): Eventos/hr/cam</span>
+        <span class="leg-item">\(T\): Horas/dia</span>
+        <span class="leg-item">\(Y\): Horizonte (anios)</span>
+        <span class="leg-item">\(9.4\): KB por registro</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="info-box" style="margin-top:1.5rem">
+    <strong>Supuestos de tamano:</strong><br>
+    &bull; Clip de evidencia (pre + post evento): <strong>1.35 MB</strong> promedio (6 seg a ~1.8 Mbps)<br>
+    &bull; Registro PostgreSQL: <strong>9.4 KB</strong> (metadata JSON + indices)<br>
+    &bull; MediaMTX es <em>constante</em> (rolling), MinIO y PostgreSQL crecen con el horizonte \(Y\)
+  </div>
+</section>
+
+<!-- ==================== SLIDE 7: Computo ==================== -->
+<section class="slide" id="compute">
+  <div class="slide-number">07 / 16</div>
+  <h2>Requerimientos de <span class="accent">Computo</span></h2>
+  <p class="section-desc">
+    CPU y RAM para cada componente del stack, dimensionados segun \(N\) y la configuracion del pipeline.
+  </p>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Componente</th><th>CPU (cores)</th><th>RAM</th><th>Notas</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>Engine</strong></td><td>\(\max(2,\;\lceil N/8 \rceil)\)</td><td>Ver formula abajo</td><td>\(N\) hilos captura + asyncio</td></tr>
+        <tr><td><strong>BFF (API)</strong></td><td>\(\max(1,\;\lceil N/16 \rceil)\)</td><td>256 &ndash; 512 MB</td><td>REST + SSE + sync</td></tr>
+        <tr><td><strong>Web (nginx)</strong></td><td>\(0.1\)</td><td>64 MB</td><td>Contenido estatico</td></tr>
+        <tr><td><strong>PostgreSQL</strong></td><td>\(\max(1,\;\lceil N/16 \rceil)\)</td><td>256 &ndash; 512 MB</td><td>Queries concurrentes</td></tr>
+        <tr><td><strong>NATS</strong></td><td>\(0.5\)</td><td>256 MB</td><td>Message broker</td></tr>
+        <tr><td><strong>MinIO</strong></td><td>\(0.5\)</td><td>512 MB</td><td>Object storage</td></tr>
+        <tr><td><strong>MediaMTX</strong></td><td>\(\max(1,\;\lceil N/8 \rceil)\)</td><td>\(N \times 16 + 128\;\text{MB}\)</td><td>Re-streaming + grabacion</td></tr>
+        <tr><td><strong>vLLM</strong></td><td>\(2\text{–}4\)</td><td>VRAM del modelo</td><td>Inference engine (GPU)</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="formula-block">
+    <div class="formula-label">RAM del Engine — desglose de buffers por camara</div>
+    <div class="math-display">
+      \[
+      \text{RAM}_{\text{engine}} = \frac{N \cdot \Big(\underbrace{B_f \cdot S_f}_{\text{frame buf}} + \underbrace{20 \cdot (S_f + 0.5\,\text{KB})}_{\text{stories buf}} + \underbrace{\tfrac{30}{f} \cdot S_f}_{\text{recent frames}}\Big)}{1024} + 200 \;\text{[MB]}
+      \]
+    </div>
+    <div class="formula-legend">
+      <span class="leg-item"><span class="leg-expr">\(\text{RAM}_{\text{engine}}\)</span><span class="leg-sep">:</span><span class="leg-name">RAM total del engine (MB)</span></span>
+      <span class="leg-item"><span class="leg-expr">\(N\)</span><span class="leg-sep">:</span><span class="leg-name">Total de camaras</span></span>
+      <span class="leg-item"><span class="leg-expr">\(B_f \cdot S_f\)</span><span class="leg-sep">:</span><span class="leg-name">Frame buffer (frames pendientes de VLM)</span></span>
+      <span class="leg-item"><span class="leg-expr">\(20 \cdot (S_f + 0.5)\)</span><span class="leg-sep">:</span><span class="leg-name">Stories buffer (stories + thumbnail)</span></span>
+      <span class="leg-item"><span class="leg-expr">\(\frac{30}{f} \cdot S_f\)</span><span class="leg-sep">:</span><span class="leg-name">Recent frames (buffer 30s para clips)</span></span>
+      <span class="leg-item"><span class="leg-expr">\(S_f\)</span><span class="leg-sep">:</span><span class="leg-name">Tamano frame JPEG (KB)</span></span>
+      <span class="leg-item"><span class="leg-expr">\(1024\)</span><span class="leg-sep">:</span><span class="leg-name">Conversion KB a MB</span></span>
+      <span class="leg-item"><span class="leg-expr">\(200\)</span><span class="leg-sep">:</span><span class="leg-name">Overhead base del proceso (MB)</span></span>
+    </div>
+  </div>
+
+  <div class="info-box">
+    <strong>Supuesto:</strong> \(S_f\) es el tamano promedio del frame JPEG comprimido (ej: 720p @ Q85 = 225 KB). Los 200 MB son overhead base del proceso Python.
+  </div>
+</section>
+
+<!-- ==================== SLIDE 8: Red ==================== -->
+<section class="slide" id="network">
+  <div class="slide-number">08 / 16</div>
+  <h2>Ancho de <span class="accent-cyan">Banda</span></h2>
+  <p class="section-desc">
+    El bandwidth requerido depende del ingreso de streams RTSP y del egreso hacia viewers en vivo.
+  </p>
+
+  <div class="formula-block green">
+    <div class="formula-label">Bandwidth Total</div>
+    <div class="math-display">
+      \[
+      \text{BW}_{\text{total}} = \underbrace{N \cdot \beta \cdot 2}_{\text{ingreso RTSP}} + \underbrace{V \cdot 2.0}_{\text{egreso viewers}} \quad\text{[Mbps]}
+      \]
+    </div>
+    <div class="formula-legend">
+      <span class="leg-item"><span class="leg-expr">\(\text{BW}_{\text{total}}\)</span><span class="leg-sep">:</span><span class="leg-name">Ancho de banda total (Mbps)</span></span>
+      <span class="leg-item"><span class="leg-expr">\(N\)</span><span class="leg-sep">:</span><span class="leg-name">Total de camaras</span></span>
+      <span class="leg-item"><span class="leg-expr">\(\beta\)</span><span class="leg-sep">:</span><span class="leg-name">Bitrate por camara (Mbps)</span></span>
+      <span class="leg-item"><span class="leg-expr">\(\times 2\)</span><span class="leg-sep">:</span><span class="leg-name">Factor de seguridad (picos + overhead)</span></span>
+      <span class="leg-item"><span class="leg-expr">\(V\)</span><span class="leg-sep">:</span><span class="leg-name">Viewers simultaneos</span></span>
+      <span class="leg-item"><span class="leg-expr">\(2.0\)</span><span class="leg-sep">:</span><span class="leg-name">Mbps de egreso por viewer</span></span>
+    </div>
+  </div>
+
+  <div class="two-col">
+    <div class="info-box">
+      <strong>Bitrates tipicos:</strong><br>
+      &bull; 640&times;480 (VGA): 1.0 &ndash; 1.5 Mbps<br>
+      &bull; 1280&times;720 (HD): 2.0 &ndash; 3.0 Mbps<br>
+      &bull; 1920&times;1080 (FHD): 4.0 &ndash; 6.0 Mbps<br>
+      <br>
+      Default: <strong>2.5 Mbps</strong> (720p tipico)
+    </div>
+    <div class="info-box warn">
+      <strong>Alerta automatica:</strong><br>
+      Si \(\text{BW}_{\text{total}} > 1000\) Mbps, se requiere red <strong>10GbE</strong>.<br><br>
+      Ejemplo: \(40 \times 2.5 \times 2 + 2 \times 2 = \mathbf{204}\) Mbps &rarr; 1GbE suficiente
+    </div>
+  </div>
+</section>
+
+<!-- ==================== SLIDE 9: Latencia ==================== -->
+<section class="slide" id="latency">
+  <div class="slide-number">09 / 16</div>
+  <h2>Modelo de <span class="accent-orange">Latencia</span></h2>
+  <p class="section-desc">
+    La latencia end-to-end desde que ocurre un evento hasta que se genera la alerta es la suma de tiempos de acumulacion y procesamiento.
+  </p>
+
+  <div class="formula-block orange">
+    <div class="formula-label">Latencia de deteccion end-to-end</div>
+    <div class="math-display">
+      \[
+      \mathcal{L} = \underbrace{B_f \cdot f}_{\substack{\text{acumulacion}\\\text{frames}}} + \underbrace{B_f \cdot T_{\text{vlm}}}_{\substack{\text{procesamiento}\\\text{VLM}}} + \underbrace{B_s \cdot f}_{\substack{\text{acumulacion}\\\text{stories}}} + \underbrace{T_{\text{llm}}}_{\substack{\text{procesamiento}\\\text{LLM}}} \quad\text{[segundos]}
+      \]
+    </div>
+    <div class="formula-legend">
+      <span class="leg-item"><span class="leg-expr">\(\mathcal{L}\)</span><span class="leg-sep">:</span><span class="leg-name">Latencia total de deteccion (s)</span></span>
+      <span class="leg-item"><span class="leg-expr">\(B_f \cdot f\)</span><span class="leg-sep">:</span><span class="leg-name">Tiempo llenando el frame buffer</span></span>
+      <span class="leg-item"><span class="leg-expr">\(B_f \cdot T_{\text{vlm}}\)</span><span class="leg-sep">:</span><span class="leg-name">Tiempo procesando frames en VLM</span></span>
+      <span class="leg-item"><span class="leg-expr">\(B_s \cdot f\)</span><span class="leg-sep">:</span><span class="leg-name">Tiempo llenando el stories buffer</span></span>
+      <span class="leg-item"><span class="leg-expr">\(T_{\text{llm}}\)</span><span class="leg-sep">:</span><span class="leg-name">Latencia del LLM (s)</span></span>
+      <span class="leg-item"><span class="leg-expr">\(T_{\text{vlm}}\)</span><span class="leg-sep">:</span><span class="leg-name">Latencia media del VLM (s)</span></span>
+    </div>
+  </div>
+
+  <h3>Ejemplo con valores tipicos</h3>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Componente</th><th>Calculo</th><th>Tiempo</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Acumulacion frames</td><td>\(B_f \cdot f = 10 \times 1\)</td><td>10.0 s</td></tr>
+        <tr><td>Procesamiento VLM</td><td>\(T_{\text{vlm}}\)</td><td>3.0 s</td></tr>
+        <tr><td>Acumulacion stories</td><td>\(B_s \cdot f = 5 \times 1\)</td><td>5.0 s</td></tr>
+        <tr><td>Procesamiento LLM</td><td>\(T_{\text{llm}}\)</td><td>2.0 s</td></tr>
+        <tr><td><strong>Total</strong></td><td>\(\mathcal{L}\)</td><td><strong>~20 s</strong></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="info-box">
+    <strong>Supuesto:</strong> \(T_{\text{vlm}}\) y \(T_{\text{llm}}\) son valores promedio configurables. Defaults: 3.0s (VLM) y 2.0s (LLM) basados en benchmarks de Qwen3-VL-8B en A10G.
+  </div>
+</section>
+
+<!-- ==================== SLIDE 10: Niveles de Urgencia ==================== -->
+<section class="slide" id="urgency">
+  <div class="slide-number">10 / 16</div>
+  <h2>Niveles de <span class="accent-pink">Urgencia</span></h2>
+  <p class="section-desc">
+    Cada evento define un nivel de urgencia que pre-configura los parametros del pipeline.
+    A mayor urgencia, menor latencia pero mayor carga computacional.
+  </p>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Urgencia</th>
+          <th>\(f\)</th>
+          <th>\(B_f\)</th>
+          <th>\(B_s\)</th>
+          <th>Latencia \(\mathcal{L}\)</th>
+          <th>Carga GPU</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="tag tag-red">Critica</span></td>
+          <td>1.0 s</td><td>1</td><td>1</td>
+          <td>&lt; 10 s</td>
+          <td><strong>5&times;</strong></td>
+        </tr>
+        <tr>
+          <td><span class="tag tag-orange">Alta</span></td>
+          <td>2.0 s</td><td>3</td><td>2</td>
+          <td>&lt; 20 s</td>
+          <td><strong>2.5&times;</strong></td>
+        </tr>
+        <tr>
+          <td><span class="tag tag-blue">Media</span></td>
+          <td>3.0 s</td><td>5</td><td>3</td>
+          <td>&lt; 45 s</td>
+          <td><strong>1.5&times;</strong></td>
+        </tr>
+        <tr>
+          <td><span class="tag tag-green">Baja</span></td>
+          <td>5.0 s</td><td>10</td><td>5</td>
+          <td>&lt; 90 s</td>
+          <td><strong>1&times;</strong> (base)</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="info-box success">
+    <strong>Tradeoff fundamental:</strong> La carga GPU escala como \(\frac{1}{f}\). Urgencia "Critica" (\(f{=}1\)s) genera <strong>5&times;</strong> mas requests/s que "Baja" (\(f{=}5\)s), reduciendo dramaticamente \(N_{\max}\).
+  </div>
+
+  <div class="comparison" style="margin-top:1.5rem">
+    <div class="card">
+      <h4>Urgencia Critica</h4>
+      <p style="font-size:0.8rem;color:var(--text-muted)">\(f{=}1,\; B_f{=}1,\; B_s{=}1\)</p>
+      <div class="big-number red">~6 cams</div>
+      <p style="font-size:0.75rem;color:var(--text-muted)">\(N_{\max}\) en GB10 @ 45 tok/s</p>
+    </div>
+    <div class="card">
+      <h4>Urgencia Baja</h4>
+      <p style="font-size:0.8rem;color:var(--text-muted)">\(f{=}5,\; B_f{=}10,\; B_s{=}5\)</p>
+      <div class="big-number green">~20 cams</div>
+      <p style="font-size:0.75rem;color:var(--text-muted)">\(N_{\max}\) en GB10 @ 45 tok/s</p>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== SLIDE 11: Tamano de Frame ==================== -->
+<section class="slide" id="frames">
+  <div class="slide-number">11 / 16</div>
+  <h2>Tabla de Tamano de <span class="accent">Frame</span> \(S_f\)</h2>
+  <p class="section-desc">
+    Lookup table para \(S_f\) segun resolucion y calidad JPEG. Base para calculos de RAM y storage.
+  </p>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Resolucion</th><th>Q50</th><th>Q60</th><th>Q70</th><th>Q80</th><th>Q85</th><th>Q90</th><th>Q95</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>640&times;480</strong> (VGA)</td>
+          <td>35 KB</td><td>42 KB</td><td>55 KB</td><td>68 KB</td><td>80 KB</td><td>100 KB</td><td>140 KB</td>
+        </tr>
+        <tr>
+          <td><strong>1280&times;720</strong> (HD)</td>
+          <td>100 KB</td><td>120 KB</td><td>155 KB</td><td>190 KB</td><td><strong>225 KB</strong></td><td>280 KB</td><td>400 KB</td>
+        </tr>
+        <tr>
+          <td><strong>1920&times;1080</strong> (FHD)</td>
+          <td>200 KB</td><td>240 KB</td><td>310 KB</td><td>380 KB</td><td>450 KB</td><td>560 KB</td><td>800 KB</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="info-box">
+    <strong>Default:</strong> \(S_f = 225\;\text{KB}\) (1280&times;720 @ Q85). Promedios empiricos de escenas de vigilancia. Escenas con mucho detalle pueden ser hasta 30% mas grandes.
+  </div>
+
+  <h3>Tokens de imagen \(\tau_{\text{img}}\) por resolucion (VLM)</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Modelo</th><th>640&times;480</th><th>1280&times;720</th><th>1920&times;1080</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Qwen3-VL-8B</strong></td><td>~350</td><td><strong>550</strong></td><td>~900</td></tr>
+        <tr><td><strong>Qwen2.5-VL-7B</strong></td><td>~320</td><td><strong>500</strong></td><td>~850</td></tr>
+        <tr><td><strong>LLaVA-1.6-13B</strong></td><td>~400</td><td><strong>600</strong></td><td>~1000</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="info-box warn">
+    <strong>Supuesto:</strong> Tokens de imagen estimados segun el mecanismo de tiling de cada modelo. El numero real varia con el contenido y el tokenizer visual. Validar con benchmarks.
+  </div>
+</section>
+
+<!-- ==================== SLIDE 12: Hardware de Referencia ==================== -->
+<section class="slide" id="hardware">
+  <div class="slide-number">12 / 16</div>
+  <h2>Hardware de <span class="accent-cyan">Referencia</span></h2>
+  <p class="section-desc">
+    El appliance ASUS Ascent GX10 con NVIDIA Grace Blackwell es el hardware de referencia pre-cargado en la calculadora.
+  </p>
+
+  <div class="two-col">
+    <div class="card">
+      <h4>ASUS Ascent GX10</h4>
+      <div class="table-wrap" style="margin-top:1rem">
+        <table>
+          <tbody>
+            <tr><td><strong>CPU</strong></td><td>NVIDIA Grace (10 cores ARM Neoverse V2)</td></tr>
+            <tr><td><strong>GPU</strong></td><td>NVIDIA Blackwell B (GB10 Superchip)</td></tr>
+            <tr><td><strong>Memoria</strong></td><td>128 GB LPDDR5x unificada (CPU+GPU)</td></tr>
+            <tr><td><strong>Storage</strong></td><td>2 TB PCIe Gen5 NVMe</td></tr>
+            <tr><td><strong>Red</strong></td><td>1&times; 10GbE + 1&times; 1GbE + WiFi 7</td></tr>
+            <tr><td><strong>TDP</strong></td><td>~100 W</td></tr>
+            <tr><td><strong>AI Performance</strong></td><td>~200 TOPS INT8</td></tr>
+            <tr><td><strong>\(\Theta_{\text{gpu}}\)</strong></td><td>~40&ndash;50 tok/s (Qwen3-VL-8B)*</td></tr>
+            <tr><td><strong>Precio</strong></td><td>~$3,299 USD</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div>
+      <h3>Modelos de IA soportados</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Modelo</th><th>Tipo</th><th>\(\Theta\) A10G</th><th>\(\Theta\) GB10*</th><th>VRAM</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>Qwen3-VL-8B</strong></td><td>VLM+LLM</td><td>30</td><td>45</td><td>16 GB</td></tr>
+            <tr><td><strong>Qwen2.5-VL-7B</strong></td><td>VLM+LLM</td><td>35</td><td>50</td><td>14 GB</td></tr>
+            <tr><td><strong>LLaVA-1.6-13B</strong></td><td>VLM</td><td>20</td><td>30</td><td>26 GB</td></tr>
+            <tr><td><strong>Llama-3-8B</strong></td><td>LLM only</td><td>50</td><td>70</td><td>16 GB</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p style="font-size:0.75rem;color:var(--text-muted);margin-top:0.5rem">* Valores estimados para GB10 &mdash; pendientes de validacion con benchmarks reales.</p>
+
+      <div class="info-box" style="margin-top:1rem">
+        <strong>Memoria unificada:</strong> 128 GB compartidos CPU+GPU. Si el modelo usa 16 GB VRAM, quedan 112 GB para buffers del sistema.
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== SLIDE 13: Costos ==================== -->
+<section class="slide" id="costs">
+  <div class="slide-number">13 / 16</div>
+  <h2>Modelo de <span class="accent-orange">Costos</span></h2>
+  <p class="section-desc">
+    La calculadora separa CAPEX (inversion inicial) de OPEX (costos recurrentes) y calcula el TCO a distintos horizontes.
+  </p>
+
+  <div class="two-col">
+    <div>
+      <h3>CAPEX (Costos de Capital)</h3>
+      <ul class="styled-list">
+        <li>Appliance / servidor principal</li>
+        <li>Almacenamiento adicional (NAS)</li>
+        <li>Networking (switches, PoE)</li>
+        <li>Otros (UPS, rack, cableado)</li>
+        <li>Instalacion (horas de ingenieria)</li>
+      </ul>
+      <div class="formula-block" style="margin-top:1rem">
+        <div class="formula-label">Instalacion</div>
+        <div class="math-display">
+          \[C_{\text{inst}} = h_{\text{ing}} \times p_{\text{hora}}\]
+        </div>
+        <div class="formula-legend">
+          <span class="leg-item"><span class="leg-expr">\(C_{\text{inst}}\)</span><span class="leg-sep">:</span><span class="leg-name">Costo de instalacion</span></span>
+          <span class="leg-item"><span class="leg-expr">\(h_{\text{ing}}\)</span><span class="leg-sep">:</span><span class="leg-name">Horas de ingenieria</span></span>
+          <span class="leg-item"><span class="leg-expr">\(p_{\text{hora}}\)</span><span class="leg-sep">:</span><span class="leg-name">Tarifa por hora (USD)</span></span>
+        </div>
+      </div>
+    </div>
+    <div>
+      <h3>OPEX (Costos Operativos / mes)</h3>
+      <ul class="styled-list">
+        <li>Energia electrica</li>
+        <li>Conectividad (internet / VPN)</li>
+        <li>Licencia de software Argos</li>
+        <li>Licencias de terceros</li>
+        <li>Soporte de hardware (prorrateado)</li>
+      </ul>
+      <div class="formula-block green" style="margin-top:1rem">
+        <div class="formula-label">Energia Mensual</div>
+        <div class="math-display">
+          \[C_{\text{energ}} = \frac{W_{\text{total}} \times h_{\text{dia}} \times 30}{1000} \times \text{PUE} \times p_{\text{kWh}}\]
+        </div>
+        <div class="formula-legend">
+          <span class="leg-item"><span class="leg-expr">\(C_{\text{energ}}\)</span><span class="leg-sep">:</span><span class="leg-name">Costo energia mensual (USD)</span></span>
+          <span class="leg-item"><span class="leg-expr">\(W_{\text{total}}\)</span><span class="leg-sep">:</span><span class="leg-name">Consumo total (Watts)</span></span>
+          <span class="leg-item"><span class="leg-expr">\(h_{\text{dia}}\)</span><span class="leg-sep">:</span><span class="leg-name">Horas de operacion/dia</span></span>
+          <span class="leg-item"><span class="leg-expr">\(30\)</span><span class="leg-sep">:</span><span class="leg-name">Dias por mes</span></span>
+          <span class="leg-item"><span class="leg-expr">\(1000\)</span><span class="leg-sep">:</span><span class="leg-name">W a kW</span></span>
+          <span class="leg-item"><span class="leg-expr">\(\text{PUE}\)</span><span class="leg-sep">:</span><span class="leg-name">Power Usage Effectiveness (=1.2)</span></span>
+          <span class="leg-item"><span class="leg-expr">\(p_{\text{kWh}}\)</span><span class="leg-sep">:</span><span class="leg-name">Precio por kWh (USD)</span></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <h3>TCO (Total Cost of Ownership)</h3>
+  <div class="formula-block orange">
+    <div class="formula-label">Costo Total de Propiedad</div>
+    <div class="math-display">
+      \[
+      \boxed{\text{TCO}(Y) = \text{CAPEX} + \text{OPEX}_{\text{mes}} \times 12 \times Y}
+      \]
+    </div>
+    <div class="formula-legend">
+      <span class="leg-item"><span class="leg-expr">\(\text{TCO}(Y)\)</span><span class="leg-sep">:</span><span class="leg-name">Costo total de propiedad a Y anios</span></span>
+      <span class="leg-item"><span class="leg-expr">\(\text{CAPEX}\)</span><span class="leg-sep">:</span><span class="leg-name">Inversion inicial (hardware + instalacion)</span></span>
+      <span class="leg-item"><span class="leg-expr">\(\text{OPEX}_{\text{mes}}\)</span><span class="leg-sep">:</span><span class="leg-name">Costos operativos mensuales</span></span>
+      <span class="leg-item"><span class="leg-expr">\(12\)</span><span class="leg-sep">:</span><span class="leg-name">Meses por anio</span></span>
+      <span class="leg-item"><span class="leg-expr">\(Y\)</span><span class="leg-sep">:</span><span class="leg-name">Horizonte en anios</span></span>
+    </div>
+    <div class="formula-note">Para horizontes de 5 anios, se suma renovacion de hardware si la garantia (tipicamente 3 anios) expira.</div>
+  </div>
+</section>
+
+<!-- ==================== SLIDE 14: Metricas Derivadas ==================== -->
+<section class="slide" id="cloud">
+  <div class="slide-number">14 / 16</div>
+  <h2><span class="accent-pink">Metricas Derivadas</span> y Comparativa Cloud</h2>
+  <p class="section-desc">
+    KPIs de costo y comparacion con APIs de modelos cloud para justificar la inversion on-premise.
+  </p>
+
+  <div class="cards" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr))">
+    <div class="card" style="text-align:center">
+      <h4>Costo / Camara / Mes</h4>
+      <div class="math-display" style="margin-top:0.5rem">
+        \[\frac{\text{OPEX}}{N} + \frac{\text{CAPEX}}{M \cdot N}\]
+      </div>
+      <div class="formula-legend-compact">
+        <span class="leg-item">\(N\): Camaras</span>
+        <span class="leg-item">\(M\): Horizonte (meses)</span>
+      </div>
+    </div>
+    <div class="card" style="text-align:center">
+      <h4>Costo / Evento</h4>
+      <div class="math-display" style="margin-top:0.5rem">
+        \[\frac{\text{OPEX} + \frac{\text{CAPEX}}{M}}{N \cdot E_{\text{rate}} \cdot T \cdot 30}\]
+      </div>
+      <div class="formula-legend-compact">
+        <span class="leg-item">\(E_{\text{rate}}\): Eventos/hr/cam</span>
+        <span class="leg-item">\(T\): Hrs/dia</span>
+        <span class="leg-item">\(30\): Dias/mes</span>
+      </div>
+    </div>
+    <div class="card" style="text-align:center">
+      <h4>Break-even vs Cloud</h4>
+      <div class="math-display" style="margin-top:0.5rem">
+        \[t_{\text{be}} = \frac{\text{CAPEX}}{C_{\text{cloud}}^{\text{mes}} - \text{OPEX}}\]
+      </div>
+      <div class="formula-legend-compact">
+        <span class="leg-item">\(t_{\text{be}}\): Meses hasta recuperar inversion</span>
+        <span class="leg-item">\(C_{\text{cloud}}^{\text{mes}}\): Costo cloud mensual</span>
+      </div>
+    </div>
+  </div>
+
+  <h3>Precios de referencia cloud (editables)</h3>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Modelo Cloud</th><th>Input \(p_{\text{in}}\) ($/MTok)</th><th>Output \(p_{\text{out}}\) ($/MTok)</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>GPT-4o</strong></td><td>$2.50</td><td>$10.00</td></tr>
+        <tr><td><strong>GPT-4o-mini</strong></td><td>$0.15</td><td>$0.60</td></tr>
+        <tr><td><strong>Claude Sonnet 4</strong></td><td>$3.00</td><td>$15.00</td></tr>
+        <tr><td><strong>Claude Haiku 4</strong></td><td>$0.80</td><td>$4.00</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="formula-block pink">
+    <div class="formula-label">Costo Cloud Mensual Estimado</div>
+    <div class="math-display">
+      \[
+      C_{\text{cloud}}^{\text{mes}} = \bigl(\mathcal{T}_{\text{vlm}} + \mathcal{T}_{\text{llm}}\bigr) \times N \times T \times 30 \times p_{\text{tok}}
+      \]
+    </div>
+    <div class="formula-legend">
+      <span class="leg-item"><span class="leg-expr">\(C_{\text{cloud}}^{\text{mes}}\)</span><span class="leg-sep">:</span><span class="leg-name">Costo cloud mensual estimado (USD)</span></span>
+      <span class="leg-item"><span class="leg-expr">\(\mathcal{T}_{\text{vlm}}\)</span><span class="leg-sep">:</span><span class="leg-name">Tokens VLM/hr/cam</span></span>
+      <span class="leg-item"><span class="leg-expr">\(\mathcal{T}_{\text{llm}}\)</span><span class="leg-sep">:</span><span class="leg-name">Tokens LLM/hr/cam</span></span>
+      <span class="leg-item"><span class="leg-expr">\(N\)</span><span class="leg-sep">:</span><span class="leg-name">Total de camaras</span></span>
+      <span class="leg-item"><span class="leg-expr">\(T\)</span><span class="leg-sep">:</span><span class="leg-name">Horas de operacion/dia</span></span>
+      <span class="leg-item"><span class="leg-expr">\(30\)</span><span class="leg-sep">:</span><span class="leg-name">Dias por mes</span></span>
+      <span class="leg-item"><span class="leg-expr">\(p_{\text{tok}}\)</span><span class="leg-sep">:</span><span class="leg-name">Precio por token del proveedor cloud</span></span>
+    </div>
+    <div class="formula-note">
+      Con defaults (10 cams, 24h): ~30M tok/hora total.<br>
+      GPT-4o: ~$54,000/mes &nbsp;&bull;&nbsp; Self-hosted: ~$562/mes (OPEX + CAPEX amortizado) &nbsp;&bull;&nbsp; <strong>Break-even: &lt; 1 mes</strong>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== SLIDE 15: Sistema de Validacion ==================== -->
+<section class="slide" id="validation">
+  <div class="slide-number">15 / 16</div>
+  <h2>Sistema de <span class="accent">Validacion</span> y Alertas</h2>
+  <p class="section-desc">
+    Validacion en tiempo real que cruza requerimientos calculados con hardware declarado.
+  </p>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Condicion</th><th>Nivel</th><th>Accion</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>\(\frac{N}{N_{\max}} > 100\%\)</td>
+          <td><span class="tag tag-red">Error</span></td>
+          <td>GPU insuficiente. Pipeline acumulara retraso, frames descartados.</td>
+        </tr>
+        <tr>
+          <td>\(\frac{N}{N_{\max}} > 85\%\)</td>
+          <td><span class="tag tag-orange">Warning</span></td>
+          <td>Sin margen para picos. Considerar reducir carga o agregar GPU.</td>
+        </tr>
+        <tr>
+          <td>\(\text{VRAM}_{\text{modelo}} > \text{VRAM}_{\text{GPU}}\)</td>
+          <td><span class="tag tag-red">Error</span></td>
+          <td>El modelo no cabe en la memoria del GPU.</td>
+        </tr>
+        <tr>
+          <td>\(\sum \text{RAM} > \text{RAM}_{\text{hw}}\)</td>
+          <td><span class="tag tag-red">Error</span></td>
+          <td>Memoria insuficiente para la carga configurada.</td>
+        </tr>
+        <tr>
+          <td>\(\mathcal{L} > 60\;\text{s}\)</td>
+          <td><span class="tag tag-orange">Warning</span></td>
+          <td>Latencia alta. Reducir batch sizes.</td>
+        </tr>
+        <tr>
+          <td>\(S_{\text{minio}}^{3\text{y}} > 2\;\text{TB}\)</td>
+          <td><span class="tag tag-orange">Warning</span></td>
+          <td>Evidencia excede disco del appliance. Usar almacenamiento externo.</td>
+        </tr>
+        <tr>
+          <td>\(N > 32 \;\wedge\; f < 2\)</td>
+          <td><span class="tag tag-blue">Info</span></td>
+          <td>Alta densidad a alta frecuencia. Considerar multiples appliances.</td>
+        </tr>
+        <tr>
+          <td>\(\text{BW} > 1000\;\text{Mbps}\)</td>
+          <td><span class="tag tag-orange">Warning</span></td>
+          <td>Requiere infraestructura de red 10GbE.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="info-box success">
+    <strong>Semaforo visual:</strong> Cada recurso (GPU, CPU, RAM, Storage, Red) muestra un indicador <span class="tag tag-green">OK</span> / <span class="tag tag-orange">Warning</span> / <span class="tag tag-red">Error</span> comparando el requerimiento calculado vs. el hardware declarado.
+  </div>
+</section>
+
+<!-- ==================== SLIDE 16: Resumen ==================== -->
+<section class="slide" id="summary">
+  <div class="slide-number">16 / 16</div>
+  <h2>Resumen de <span class="accent-cyan">Formulas</span></h2>
+  <p class="section-desc">
+    Referencia rapida de todas las formulas del motor de calculo.
+  </p>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Dimension</th><th>Formula</th><th>Unidad</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Tokens VLM/hr/cam</strong></td>
+          <td class="math-inline">\(\displaystyle\frac{3600}{f}\bigl(\tau_{\text{img}} + 25 + \tau_{\text{out}}^{\text{vlm}}\bigr)\)</td>
+          <td>tokens</td>
+        </tr>
+        <tr>
+          <td><strong>Tokens LLM/hr/cam</strong></td>
+          <td class="math-inline">\(\displaystyle\frac{3600}{f \cdot B_s}\bigl(B_s \cdot 110 + 175 + \tau_{\text{out}}^{\text{llm}}\bigr)\)</td>
+          <td>tokens</td>
+        </tr>
+        <tr>
+          <td><strong>Engine CPU</strong></td>
+          <td class="math-inline">\(\max\bigl(2,\;\lceil N/8 \rceil\bigr)\)</td>
+          <td>cores</td>
+        </tr>
+        <tr>
+          <td><strong>Engine RAM</strong></td>
+          <td class="math-inline">\(\displaystyle\frac{N\bigl(B_f S_f + 20(S_f{+}0.5) + \tfrac{30}{f}S_f\bigr)}{1024} + 200\)</td>
+          <td>MB</td>
+        </tr>
+        <tr>
+          <td><strong>MediaMTX Storage</strong></td>
+          <td class="math-inline">\(\displaystyle\frac{N \cdot \beta \cdot r_{\min} \cdot 60}{8}\)</td>
+          <td>MB</td>
+        </tr>
+        <tr>
+          <td><strong>MediaMTX RAM</strong></td>
+          <td class="math-inline">\(N \times 16 + 128\)</td>
+          <td>MB</td>
+        </tr>
+        <tr>
+          <td><strong>MinIO Storage</strong></td>
+          <td class="math-inline">\(N \cdot E_{\text{rate}} \cdot T \cdot 365 \cdot Y \cdot 1.35\)</td>
+          <td>MB</td>
+        </tr>
+        <tr>
+          <td><strong>PostgreSQL Storage</strong></td>
+          <td class="math-inline">\(N \cdot E_{\text{rate}} \cdot T \cdot 365 \cdot Y \cdot 9.4\)</td>
+          <td>KB</td>
+        </tr>
+        <tr>
+          <td><strong>Bandwidth</strong></td>
+          <td class="math-inline">\(N \cdot \beta \cdot 2 + V \cdot 2.0\)</td>
+          <td>Mbps</td>
+        </tr>
+        <tr>
+          <td><strong>Max Camaras GPU</strong></td>
+          <td class="math-inline">\(\min\!\left(\dfrac{\Theta \cdot f}{115},\;\dfrac{\Theta^{\text{llm}} \cdot f \cdot B_s}{60}\right)\)</td>
+          <td>camaras</td>
+        </tr>
+        <tr>
+          <td><strong>Latencia</strong></td>
+          <td class="math-inline">\(B_f f + B_f T_{\text{vlm}} + B_s f + T_{\text{llm}}\)</td>
+          <td>segundos</td>
+        </tr>
+        <tr>
+          <td><strong>Energia/mes</strong></td>
+          <td class="math-inline">\(\displaystyle\frac{W \cdot h \cdot 30}{1000} \cdot \text{PUE} \cdot p_{\text{kWh}}\)</td>
+          <td>USD</td>
+        </tr>
+        <tr>
+          <td><strong>Costo Cloud/mes</strong></td>
+          <td class="math-inline">\((\mathcal{T}_{\text{vlm}} + \mathcal{T}_{\text{llm}}) \cdot N \cdot T \cdot 30 \cdot p_{\text{tok}}\)</td>
+          <td>USD</td>
+        </tr>
+        <tr>
+          <td><strong>Break-even</strong></td>
+          <td class="math-inline">\(\displaystyle\frac{\text{CAPEX}}{C_{\text{cloud}}^{\text{mes}} - \text{OPEX}}\)</td>
+          <td>meses</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="divider"></div>
+
+  <div style="text-align:center;margin-top:1rem">
+    <h3>Glosario de Variables</h3>
+    <div class="table-wrap" style="max-width:800px;margin:1rem auto">
+      <table>
+        <tbody>
+          <tr><td>\(N\)</td><td>Total de camaras</td><td>\(f\)</td><td>Frame interval (s)</td></tr>
+          <tr><td>\(B_f\)</td><td>Frame batch size</td><td>\(B_s\)</td><td>Stories batch size</td></tr>
+          <tr><td>\(T\)</td><td>Horas de operacion/dia</td><td>\(Y\)</td><td>Horizonte (anios)</td></tr>
+          <tr><td>\(E_{\text{rate}}\)</td><td>Eventos/hr/camara</td><td>\(S_f\)</td><td>Tamano frame JPEG (KB)</td></tr>
+          <tr><td>\(\tau_{\text{img}}\)</td><td>Tokens por imagen</td><td>\(\tau_{\text{out}}\)</td><td>Tokens output por request</td></tr>
+          <tr><td>\(\Theta\)</td><td>GPU throughput (tok/s)</td><td>\(\beta\)</td><td>Bitrate camara (Mbps)</td></tr>
+          <tr><td>\(T_{\text{vlm}}\)</td><td>Latencia media VLM (s)</td><td>\(T_{\text{llm}}\)</td><td>Latencia media LLM (s)</td></tr>
+          <tr><td>\(V\)</td><td>Viewers simultaneos</td><td>PUE</td><td>Power Usage Effectiveness</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- Footer -->
+<div class="footer">
+  <p>Argos Sizing Calculator &mdash; Documento teorico generado el 16 de abril de 2026</p>
+  <p style="margin-top:0.5rem">Alquimia AI &bull; Todos los supuestos y estimaciones deben validarse con benchmarks reales</p>
+</div>
+
+<script>
+  // Detect iframe embedding
+  if (window !== window.parent) {
+    document.body.classList.add('embedded');
+  }
+
+  // Active nav link tracking
+  const sections = document.querySelectorAll('.slide');
+  const navLinks = document.querySelectorAll('nav a');
+
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        navLinks.forEach(l => l.classList.remove('active'));
+        const active = document.querySelector(`nav a[href="#${entry.target.id}"]`);
+        if (active) active.classList.add('active');
+      }
+    });
+  }, { threshold: 0.3 });
+
+  sections.forEach(s => observer.observe(s));
+</script>
+
+</body>
+</html>
