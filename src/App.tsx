@@ -37,10 +37,13 @@ export default function App() {
         style={{ background: "var(--color-header)", color: "white" }}
       >
         <div className="flex items-center gap-3">
-          <h1 className="text-xl font-bold tracking-tight">ARGOS</h1>
-          <span className="text-sm" style={{ opacity: 0.5 }}>
-            Sizing & Cost Calculator
-          </span>
+          <img src="/logo.svg" alt="Alquimia" className="h-8 w-8" />
+          <div className="flex items-baseline gap-2">
+            <h1 className="text-lg font-bold tracking-tight">Alquimia Vision</h1>
+            <span className="text-sm font-light" style={{ opacity: 0.6 }}>
+              Calculator
+            </span>
+          </div>
         </div>
         {state.general.projectName && (
           <span className="text-sm" style={{ opacity: 0.5 }}>
