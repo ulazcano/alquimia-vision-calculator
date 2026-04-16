@@ -23,6 +23,7 @@ export interface CameraConfig {
   bitrateRtsp: number;
   protocol: "rtsp" | "local" | "video";
   integrations: number;
+  eventsPerPrompt: number; // max events per VLM/LLM prompt group
 }
 
 export interface PipelineConfig {
@@ -132,6 +133,8 @@ export interface InfraRequirements {
   gpuUtilizationPct: number;
   estimatedLatencySec: number;
   eventRateTotal: number;
+  promptGroups: number;
+  totalEvents: number;
 }
 
 export interface CostBreakdown {

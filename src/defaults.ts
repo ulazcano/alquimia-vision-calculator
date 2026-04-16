@@ -157,6 +157,7 @@ export const DEFAULT_STATE: ProjectState = {
     bitrateRtsp: 2.5,
     protocol: "rtsp",
     integrations: 1,
+    eventsPerPrompt: 12,
   },
   pipeline: {
     frameInterval: 2.0,

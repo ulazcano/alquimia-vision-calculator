@@ -32,30 +32,39 @@ export function calculateInfra(state: ProjectState): InfraRequirements {
   const Bs = pipe.storiesBatchSize;
   const S = getFrameSizeKb(cam.resolution, cam.jpegQuality); // KB
 
+  // --- Prompt groups (event grouping) ---
+  // Events are grouped into prompt batches of eventsPerPrompt (default 12).
+  // Each group = 1 additional VLM+LLM pass per frame, multiplying token/GPU cost.
+  const totalEvents = events.reduce((sum, e) => sum + 1, 0);
+  const eventsPerPrompt = cam.eventsPerPrompt || 12;
+  const promptGroups = Math.max(1, Math.ceil(totalEvents / eventsPerPrompt));
+
   const totalEventRate = events.reduce((sum, e) => sum + e.estimatedFrequency * e.cameras, 0);
   const eventRatePerCamera = N > 0 ? totalEventRate / N : 0;
 
   // --- Token calculations ---
-  const vlmInputTokensPerCall = models.vlmImageTokens + 25;
+  // Each prompt group adds ~30 tokens to the system prompt per event in that group.
+  // But image tokens (95% of cost) are fixed per call regardless of events.
+  const vlmInputTokensPerCall = models.vlmImageTokens + 25 + Math.min(eventsPerPrompt, totalEvents) * 3;
   const vlmOutputTokensPerCall = 115;
-  const callsVlmPerHour = N > 0 ? (3600 / f) * N : 0; // individual frames across all cameras
+  // Multiply calls by promptGroups: each frame is analyzed once per group
+  const callsVlmPerHour = N > 0 ? (3600 / f) * N * promptGroups : 0;
   const tokensVlmPerHour = callsVlmPerHour * (vlmInputTokensPerCall + vlmOutputTokensPerCall);
 
   const llmInputTokensPerCall = Bs * 110 + 175;
   const llmOutputTokensPerCall = 60;
-  const callsLlmPerHour = N > 0 ? (3600 / (f * Bs)) * N : 0;
+  const callsLlmPerHour = N > 0 ? (3600 / (f * Bs)) * N * promptGroups : 0;
   const tokensLlmPerHour = callsLlmPerHour * (llmInputTokensPerCall + llmOutputTokensPerCall);
 
-  const rpsVlm = N / f;
-  const rpsLlm = N / (f * Bs);
+  // GPU load scales with prompt groups (each group is an independent inference pass)
+  const rpsVlm = (N * promptGroups) / f;
+  const rpsLlm = (N * promptGroups) / (f * Bs);
 
   // --- GPU capacity ---
   // Total output tokens per second needed: VLM + LLM sharing the same GPU
-  // VLM: each camera needs 115 output tokens every f seconds → 115/f tok/s per camera
-  // LLM: each camera needs 60 output tokens every f*Bs seconds → 60/(f*Bs) tok/s per camera
-  // Combined per camera: 115/f + 60/(f*Bs) tok/s
-  const tokPerSecPerCameraVlm = vlmOutputTokensPerCall / f;
-  const tokPerSecPerCameraLlm = llmOutputTokensPerCall / (f * Bs);
+  // Multiplied by promptGroups since each group is a separate pass per camera
+  const tokPerSecPerCameraVlm = (vlmOutputTokensPerCall * promptGroups) / f;
+  const tokPerSecPerCameraLlm = (llmOutputTokensPerCall * promptGroups) / (f * Bs);
   const tokPerSecPerCamera = tokPerSecPerCameraVlm + tokPerSecPerCameraLlm;
   const totalGpuTokS = Math.min(models.vlmOutputTokS, models.llmOutputTokS) || models.vlmOutputTokS || models.llmOutputTokS;
   const maxCamerasGpuRaw = totalGpuTokS > 0 ? totalGpuTokS / tokPerSecPerCamera : 999;
@@ -63,7 +72,8 @@ export function calculateInfra(state: ProjectState): InfraRequirements {
   const gpuUtil = maxCamerasGpuRaw > 0 ? Math.round((N / maxCamerasGpuRaw) * 100) : (N > 0 ? 999 : 0);
 
   // --- Latency ---
-  const latency = (Bf * f) + (Bf * models.vlmLatency) + (Bs * f) + models.llmLatency;
+  // With multiple groups, latency increases: each group adds a VLM+LLM cycle
+  const latency = promptGroups * ((Bf * f) + (Bf * models.vlmLatency)) + (Bs * f) + models.llmLatency;
 
   // --- Engine RAM ---
   const frameBufferMb = N * (pipe.frameBufferMaxSize * S) / 1024;
@@ -149,6 +159,8 @@ export function calculateInfra(state: ProjectState): InfraRequirements {
     gpuUtilizationPct: Math.round(gpuUtil),
     estimatedLatencySec: Math.round(latency * 10) / 10,
     eventRateTotal: Math.round(totalEventRate * 10) / 10,
+    promptGroups,
+    totalEvents,
   };
 }
 

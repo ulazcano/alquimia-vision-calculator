@@ -373,11 +373,32 @@ export default function Tab1({ state, patch, infra }: Props) {
                 step={1}
               />
             </Label>
+            <Label text="Events per prompt" tip="Max events analyzed in a single VLM/LLM call. Every 12 events creates an additional prompt group that multiplies GPU cost. Default: 12, Range: 1-20">
+              <NumField
+                value={cameras.eventsPerPrompt}
+                onChange={(v) => patchCameras({ eventsPerPrompt: v })}
+                min={1}
+                max={20}
+                step={1}
+              />
+            </Label>
           </div>
-          <p className="mt-3 text-xs" style={{ color: "var(--color-text-secondary)" }}>
-            Estimated frame size:{" "}
-            <span className="font-semibold">{frameSizeKb} KB</span>
-          </p>
+          <div className="mt-3 flex items-center gap-4 text-xs" style={{ color: "var(--color-text-secondary)" }}>
+            <span>
+              Frame size: <span className="font-semibold">{frameSizeKb} KB</span>
+            </span>
+            <span>
+              Events: <span className="font-semibold">{infra.totalEvents}</span>
+            </span>
+            <span>
+              Prompt groups: <span className="font-semibold" style={{ color: infra.promptGroups > 1 ? "var(--color-warning)" : "var(--color-text)" }}>
+                {infra.promptGroups}
+              </span>
+              {infra.promptGroups > 1 && (
+                <span style={{ color: "var(--color-warning)" }}> ({infra.promptGroups}x GPU cost)</span>
+              )}
+            </span>
+          </div>
         </div>
       </section>
 
@@ -443,6 +464,9 @@ export default function Tab1({ state, patch, infra }: Props) {
 
           {/* Calculated indicators */}
           <div className="grid grid-cols-3 gap-3">
+            {infra.promptGroups > 1 && (
+              <InfoCard label={`Prompt groups (${infra.totalEvents} events ÷ ${cameras.eventsPerPrompt}/prompt)`} value={`${infra.promptGroups}x multiplier`} />
+            )}
             <InfoCard label="VLM accumulation time" value={`${vlmAccTime}s`} />
             <InfoCard label="VLM calls/hour" value={fmt(vlmCallsHour)} />
             <InfoCard label="LLM calls/hour" value={fmt(llmCallsHour)} />
