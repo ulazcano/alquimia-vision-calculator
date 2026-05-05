@@ -141,13 +141,15 @@ param_row(ws1, r, "Modelo LLM", "Qwen3-VL-8B", "", "Large Language Model (puede 
 param_row(ws1, r, "VLM image tokens", 550, "tok", "Tokens por imagen en el VLM", C); IMG_TOK = r; r += 1
 param_row(ws1, r, "VLM output tokens/call", 115, "tok", "Tokens de salida por llamada VLM", C); VLM_OUT = r; r += 1
 param_row(ws1, r, "LLM output tokens/call", 60, "tok", "Tokens de salida por llamada LLM", C); LLM_OUT = r; r += 1
-param_row(ws1, r, "VLM VRAM requerida", 16, "GB", "Memoria GPU necesaria para el modelo VLM", C); VRAM_ROW = r; r += 1
+param_row(ws1, r, "VLM VRAM requerida", 18, "GB", "Memoria GPU necesaria para el modelo VLM (incluye KV cache)", C); VRAM_ROW = r; r += 1
 param_row(ws1, r, "GPU aggregate tok/s (batched)", 3500, "tok/s", "Throughput batched total del GPU (H100 con vLLM)", C); GPU_TOKS = r; r += 1
+param_row(ws1, r, "VLM latencia por request", 2.3, "s", "Tiempo promedio por request VLM (prefill+decode)", C); VLM_LAT = r; r += 1
+param_row(ws1, r, "LLM latencia por request", 2.3, "s", "Tiempo promedio por request LLM", C); LLM_LAT = r; r += 1
 
 style_section(ws1, r, C, "Evidencia"); r += 1
 param_row(ws1, r, "Pre-evento clip", 3, "s", "Segundos antes del evento", C); PRE_S = r; r += 1
 param_row(ws1, r, "Post-evento clip", 3, "s", "Segundos despues del evento", C); POST_S = r; r += 1
-param_row(ws1, r, "Tamano clip promedio", 1.35, "MB", "Clip + poster por evento", C); CLIP_MB = r; r += 1
+calc_row(ws1, r, "Tamano clip promedio", f"=({B(PRE_S)}+{B(POST_S)})*{B(BR_ROW)}/8+0.05", "MB", "=(pre+post)*bitrate/8 + 0.05 metadata", NUM_DEC, C); CLIP_MB = r; r += 1
 param_row(ws1, r, "Tamano evento PostgreSQL", 9.4, "KB", "Metadata por evento en DB", C); EVT_KB = r; r += 1
 
 # ── Named references (cell addresses for formulas)
@@ -216,7 +218,7 @@ style_section(ws2, r, C, "Almacenamiento"); r += 1
 calc_row(ws2, r, "Eventos totales/hora", f"={P}{B(N_ROW)}*{P}{B(FREQ_ROW)}*{P}{B(EVT_ROW)}", "evt/hr", "=N * freqPerEvt * numEventos", NUM_FMT, C); EVTH = r; r += 1
 calc_row(ws2, r, "Eventos totales/anio", f"=B{EVTH}*{P}{B(HRS_ROW)}*365", "evt/yr", "=evtHr * hrsDay * 365", NUM_FMT, C); EVTY = r; r += 1
 calc_row(ws2, r, "PostgreSQL storage (horizonte)", f"=B{EVTY}*{P}{B(RET_ROW)}*{P}{B(EVT_KB)}/1e6", "GB", "=evtYear * retAnios * 9.4KB / 1e6", NUM_DEC, C); PG_STO = r; r += 1
-calc_row(ws2, r, "MinIO evidencia (horizonte)", f"=B{EVTY}*{P}{B(RET_ROW)}*{P}{B(CLIP_MB)}/1000", "GB", "=evtYear * retAnios * 1.35MB / 1000", NUM_DEC, C); MINIO_STO = r; r += 1
+calc_row(ws2, r, "MinIO evidencia (horizonte)", f"=B{EVTY}*{P}{B(RET_ROW)}*{P}{B(CLIP_MB)}/1000", "GB", "=evtYear * retAnios * clipSizeMB / 1000", NUM_DEC, C); MINIO_STO = r; r += 1
 calc_row(ws2, r, "MinIO evidencia (horizonte TB)", f"=B{MINIO_STO}/1000", "TB", "=GB/1000", NUM_DEC, C); MINIO_TB = r; r += 1
 calc_row(ws2, r, "MediaMTX rolling", f"={P}{B(N_ROW)}*{P}{B(BR_ROW)}*{P}{B(REC_ROW)}*60/8/1000", "GB", "=N * bitrate * retMin * 60 / 8 / 1000", NUM_DEC, C); MTX_STO = r; r += 1
 calc_row(ws2, r, "TOTAL storage", f"=B{PG_STO}+B{MINIO_STO}+B{MTX_STO}+20", "GB", "=PG + MinIO + MediaMTX + 20GB OS", NUM_DEC, C); TOT_STO = r; r += 1
@@ -225,12 +227,14 @@ calc_row(ws2, r, "TOTAL storage", f"=B{PG_STO}+B{MINIO_STO}+B{MTX_STO}+20", "GB"
 style_section(ws2, r, C, "Red"); r += 1
 calc_row(ws2, r, "Bandwidth ingest", f"={P}{B(N_ROW)}*{P}{B(BR_ROW)}", "Mbps", "=N * bitrate (cameras→MediaMTX)", NUM_DEC, C); BW_IN = r; r += 1
 calc_row(ws2, r, "Bandwidth engine reads", f"={P}{B(N_ROW)}*{P}{B(BR_ROW)}", "Mbps", "=N * bitrate (MediaMTX→Engine)", NUM_DEC, C); BW_ENG = r; r += 1
-calc_row(ws2, r, "Bandwidth viewers", f"={P}{B(VW_ROW)}*2", "Mbps", "=viewers * 2 Mbps (WebRTC)", NUM_DEC, C); BW_VW = r; r += 1
+calc_row(ws2, r, "Bandwidth viewers", f"={P}{B(VW_ROW)}*{P}{B(BR_ROW)}", "Mbps", "=viewers * bitrate (sin transcodificacion)", NUM_DEC, C); BW_VW = r; r += 1
 calc_row(ws2, r, "TOTAL bandwidth", f"=B{BW_IN}+B{BW_ENG}+B{BW_VW}", "Mbps", "=ingest + engine + viewers", NUM_DEC, C); TOT_BW = r; r += 1
 
 # Latency
 style_section(ws2, r, C, "Latencia"); r += 1
-calc_row(ws2, r, "Latencia estimada", f"=B{PG_ROW}*({P}{B(BF_ROW)}*{P}{B(F_ROW)}+{P}{B(BF_ROW)}*2)+{P}{B(BS_ROW)}*{P}{B(F_ROW)}+1.5", "s", "=groups*(Bf*f + Bf*vlmLat) + Bs*f + llmLat", NUM_DEC, C); r += 1
+# vlmBatches = max(1, ceil(Bs/Bf)); latency = vlmBatches * (Bf*f + pg*Bf*vlmLat) + llmLat
+calc_row(ws2, r, "VLM batches para stories", f"=MAX(1,CEILING({P}{B(BS_ROW)}/{P}{B(BF_ROW)},1))", "batches", "=max(1, ceil(Bs/Bf))", NUM_FMT, C); VLM_BATCHES = r; r += 1
+calc_row(ws2, r, "Latencia estimada", f"=B{VLM_BATCHES}*({P}{B(BF_ROW)}*{P}{B(F_ROW)}+B{PG_ROW}*{P}{B(BF_ROW)}*{P}{B(VLM_LAT)})+{P}{B(LLM_LAT)}", "s", "=vlmBatches*(Bf*f + pg*Bf*vlmLat) + llmLat", NUM_DEC, C); r += 1
 
 # ══════════════════════════════════════════════════════════════════════
 #  SHEET 3: HARDWARE

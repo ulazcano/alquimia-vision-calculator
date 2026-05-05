@@ -250,11 +250,13 @@ export async function generateXlsx(
   const LLM_OUT = r; paramRow(ws1, r, "LLM output tokens/call", 60, "tok", "Tokens de salida por llamada LLM", C); r++;
   const VRAM_ROW = r; paramRow(ws1, r, "VLM VRAM requerida", state.models.vlmVram, "GB", "Memoria GPU necesaria para el modelo VLM", C); r++;
   const GPU_TOKS = r; paramRow(ws1, r, "GPU aggregate tok/s (batched)", state.models.vlmOutputTokS, "tok/s", "Throughput batched total del GPU (con vLLM)", C); r++;
+  const VLM_LAT = r; paramRow(ws1, r, "VLM latencia por request", state.models.vlmLatency, "s", "Tiempo promedio por request VLM (prefill+decode)", C); r++;
+  const LLM_LAT = r; paramRow(ws1, r, "LLM latencia por request", state.models.llmLatency, "s", "Tiempo promedio por request LLM", C); r++;
 
   styleSection(ws1, r, C, "Evidencia"); r++;
   const PRE_S = r; paramRow(ws1, r, "Pre-evento clip", state.evidence.preSeconds, "s", "Segundos antes del evento", C); r++;
   const POST_S = r; paramRow(ws1, r, "Post-evento clip", state.evidence.postSeconds, "s", "Segundos despues del evento", C); r++;
-  const CLIP_MB = r; paramRow(ws1, r, "Tamano clip promedio", 1.35, "MB", "Clip + poster por evento", C); r++;
+  const CLIP_MB = r; calcRow(ws1, r, "Tamano clip promedio", `(${B(PRE_S)}+${B(POST_S)})*${B(BR_ROW)}/8+0.05`, "MB", "=(pre+post)*bitrate/8 + 0.05 metadata", NUM_DEC, C); r++;
   const EVT_KB = r; paramRow(ws1, r, "Tamano evento PostgreSQL", 9.4, "KB", "Metadata por evento en DB", C); r++;
 
   // ════════════════════════════════════════════════════════════════════
@@ -322,7 +324,7 @@ export async function generateXlsx(
   const EVTH = r; calcRow(ws2, r, "Eventos totales/hora", `${P}${B(N_ROW)}*${P}${B(FREQ_ROW)}*${P}${B(EVT_ROW)}`, "evt/hr", "=N * freqPerEvt * numEventos", NUM_FMT, C); r++;
   const EVTY = r; calcRow(ws2, r, "Eventos totales/anio", `B${EVTH}*${P}${B(HRS_ROW)}*365`, "evt/yr", "=evtHr * hrsDay * 365", NUM_FMT, C); r++;
   const PG_STO = r; calcRow(ws2, r, "PostgreSQL storage (horizonte)", `B${EVTY}*${P}${B(RET_ROW)}*${P}${B(EVT_KB)}/1000000`, "GB", "=evtYear * retAnios * 9.4KB / 1e6", NUM_DEC, C); r++;
-  const MINIO_STO = r; calcRow(ws2, r, "MinIO evidencia (horizonte)", `B${EVTY}*${P}${B(RET_ROW)}*${P}${B(CLIP_MB)}/1000`, "GB", "=evtYear * retAnios * 1.35MB / 1000", NUM_DEC, C); r++;
+  const MINIO_STO = r; calcRow(ws2, r, "MinIO evidencia (horizonte)", `B${EVTY}*${P}${B(RET_ROW)}*${P}${B(CLIP_MB)}/1000`, "GB", "=evtYear * retAnios * clipSizeMB / 1000", NUM_DEC, C); r++;
   const MINIO_TB = r; calcRow(ws2, r, "MinIO evidencia (horizonte TB)", `B${MINIO_STO}/1000`, "TB", "=GB/1000", NUM_DEC, C); r++;
   const MTX_STO = r; calcRow(ws2, r, "MediaMTX rolling", `${P}${B(N_ROW)}*${P}${B(BR_ROW)}*${P}${B(REC_ROW)}*60/8/1000`, "GB", "=N * bitrate * retMin * 60 / 8 / 1000", NUM_DEC, C); r++;
   const TOT_STO = r; calcRow(ws2, r, "TOTAL storage", `B${PG_STO}+B${MINIO_STO}+B${MTX_STO}+20`, "GB", "=PG + MinIO + MediaMTX + 20GB OS", NUM_DEC, C); r++;
@@ -331,12 +333,15 @@ export async function generateXlsx(
   styleSection(ws2, r, C, "Red"); r++;
   const BW_IN = r; calcRow(ws2, r, "Bandwidth ingest", `${P}${B(N_ROW)}*${P}${B(BR_ROW)}`, "Mbps", "=N * bitrate (cameras->MediaMTX)", NUM_DEC, C); r++;
   const BW_ENG = r; calcRow(ws2, r, "Bandwidth engine reads", `${P}${B(N_ROW)}*${P}${B(BR_ROW)}`, "Mbps", "=N * bitrate (MediaMTX->Engine)", NUM_DEC, C); r++;
-  const BW_VW = r; calcRow(ws2, r, "Bandwidth viewers", `${P}${B(VW_ROW)}*2`, "Mbps", "=viewers * 2 Mbps (WebRTC)", NUM_DEC, C); r++;
+  const BW_VW = r; calcRow(ws2, r, "Bandwidth viewers", `${P}${B(VW_ROW)}*${P}${B(BR_ROW)}`, "Mbps", "=viewers * bitrate (sin transcodificacion)", NUM_DEC, C); r++;
   const TOT_BW = r; calcRow(ws2, r, "TOTAL bandwidth", `B${BW_IN}+B${BW_ENG}+B${BW_VW}`, "Mbps", "=ingest + engine + viewers", NUM_DEC, C); r++;
 
   // Latency
   styleSection(ws2, r, C, "Latencia"); r++;
-  calcRow(ws2, r, "Latencia estimada", `B${PG_ROW}*(${P}${B(BF_ROW)}*${P}${B(F_ROW)}+${P}${B(BF_ROW)}*2)+${P}${B(BS_ROW)}*${P}${B(F_ROW)}+1.5`, "s", "=groups*(Bf*f + Bf*vlmLat) + Bs*f + llmLat", NUM_DEC, C); r++;
+  // vlmBatches = max(1, ceil(Bs/Bf)); latency = vlmBatches * (Bf*f + pg*Bf*vlmLat) + llmLat
+  calcRow(ws2, r, "VLM batches para stories", `MAX(1,CEILING(${P}${B(BS_ROW)}/${P}${B(BF_ROW)},1))`, "batches", "=max(1, ceil(Bs/Bf))", NUM_FMT, C); r++;
+  const VLM_BATCHES = r - 1;
+  calcRow(ws2, r, "Latencia estimada", `B${VLM_BATCHES}*(${P}${B(BF_ROW)}*${P}${B(F_ROW)}+B${PG_ROW}*${P}${B(BF_ROW)}*${P}${B(VLM_LAT)})+${P}${B(LLM_LAT)}`, "s", "=vlmBatches*(Bf*f + pg*Bf*vlmLat) + llmLat", NUM_DEC, C); r++;
 
   // ════════════════════════════════════════════════════════════════════
   //  SHEET 3: HARDWARE

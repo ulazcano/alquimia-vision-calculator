@@ -16,12 +16,12 @@ export interface ModelSpec {
 }
 
 export const MODEL_CATALOG: Record<string, ModelSpec> = {
-  "Qwen3-VL-8B": { type: "vlm+llm", imageTokens: 550, vram: 16 },
-  "Qwen2.5-VL-7B": { type: "vlm+llm", imageTokens: 500, vram: 14 },
-  "LLaVA-1.6-13B": { type: "vlm", imageTokens: 600, vram: 26 },
-  "Llama-3.1-8B": { type: "llm", imageTokens: 0, vram: 16 },
-  "Llama-3.1-70B": { type: "llm", imageTokens: 0, vram: 40 },
-  "Mistral-7B": { type: "llm", imageTokens: 0, vram: 14 },
+  "Qwen3-VL-8B": { type: "vlm+llm", imageTokens: 550, vram: 18 },
+  "Qwen2.5-VL-7B": { type: "vlm+llm", imageTokens: 500, vram: 16 },
+  "LLaVA-1.6-13B": { type: "vlm", imageTokens: 600, vram: 28 },
+  "Llama-3.1-8B": { type: "llm", imageTokens: 0, vram: 18 },
+  "Llama-3.1-70B": { type: "llm", imageTokens: 0, vram: 40 }, // INT4 quantized; FP16 requires ~140 GB
+  "Mistral-7B": { type: "llm", imageTokens: 0, vram: 16 },
 };
 
 /* ── GPU catalog ──────────────────────────────────────────────────── */
@@ -48,45 +48,50 @@ export interface PerfEntry {
 }
 
 // Key format: "model::gpu"
+// NOTE: VLM throughput is lower than text-only LLM due to vision encoder overhead.
+// Values represent effective output tok/s under continuous batching with vision inputs.
+// These should be validated with real benchmarks for each deployment.
 export const PERF_MATRIX: Record<string, PerfEntry> = {
-  // Qwen3-VL-8B
-  "Qwen3-VL-8B::GB10 Blackwell": { outputTokS: 150, latency: 1.5 },
-  "Qwen3-VL-8B::A10G": { outputTokS: 45, latency: 2.5 },
-  "Qwen3-VL-8B::A100-40": { outputTokS: 80, latency: 1.8 },
-  "Qwen3-VL-8B::A100-80": { outputTokS: 90, latency: 1.6 },
-  "Qwen3-VL-8B::H100": { outputTokS: 180, latency: 1.0 },
-  "Qwen3-VL-8B::L40S": { outputTokS: 65, latency: 2.2 },
+  // Qwen3-VL-8B (VLM — vision encoder adds ~40% overhead vs text-only)
+  "Qwen3-VL-8B::GB10 Blackwell": { outputTokS: 50, latency: 2.3 },
+  "Qwen3-VL-8B::A10G": { outputTokS: 25, latency: 4.5 },
+  "Qwen3-VL-8B::A100-40": { outputTokS: 40, latency: 2.8 },
+  "Qwen3-VL-8B::A100-80": { outputTokS: 45, latency: 2.5 },
+  "Qwen3-VL-8B::H100": { outputTokS: 75, latency: 1.5 },
+  "Qwen3-VL-8B::L40S": { outputTokS: 35, latency: 3.3 },
 
-  // Qwen2.5-VL-7B
-  "Qwen2.5-VL-7B::GB10 Blackwell": { outputTokS: 170, latency: 1.2 },
-  "Qwen2.5-VL-7B::A10G": { outputTokS: 50, latency: 2.0 },
-  "Qwen2.5-VL-7B::A100-40": { outputTokS: 90, latency: 1.5 },
-  "Qwen2.5-VL-7B::H100": { outputTokS: 200, latency: 0.8 },
-  "Qwen2.5-VL-7B::L40S": { outputTokS: 70, latency: 1.8 },
+  // Qwen2.5-VL-7B (VLM — slightly smaller, marginally faster)
+  "Qwen2.5-VL-7B::GB10 Blackwell": { outputTokS: 55, latency: 2.1 },
+  "Qwen2.5-VL-7B::A10G": { outputTokS: 28, latency: 4.0 },
+  "Qwen2.5-VL-7B::A100-40": { outputTokS: 45, latency: 2.5 },
+  "Qwen2.5-VL-7B::A100-80": { outputTokS: 50, latency: 2.3 },
+  "Qwen2.5-VL-7B::H100": { outputTokS: 80, latency: 1.4 },
+  "Qwen2.5-VL-7B::L40S": { outputTokS: 38, latency: 3.0 },
 
-  // LLaVA-1.6-13B
-  "LLaVA-1.6-13B::A100-40": { outputTokS: 55, latency: 3.0 },
-  "LLaVA-1.6-13B::A100-80": { outputTokS: 60, latency: 2.8 },
-  "LLaVA-1.6-13B::H100": { outputTokS: 100, latency: 1.8 },
-  "LLaVA-1.6-13B::L40S": { outputTokS: 40, latency: 3.5 },
+  // LLaVA-1.6-13B (VLM — larger model, vision heavy)
+  "LLaVA-1.6-13B::GB10 Blackwell": { outputTokS: 35, latency: 3.3 },
+  "LLaVA-1.6-13B::A100-40": { outputTokS: 28, latency: 4.0 },
+  "LLaVA-1.6-13B::A100-80": { outputTokS: 32, latency: 3.5 },
+  "LLaVA-1.6-13B::H100": { outputTokS: 55, latency: 2.1 },
+  "LLaVA-1.6-13B::L40S": { outputTokS: 22, latency: 5.0 },
 
-  // Llama-3.1-8B
-  "Llama-3.1-8B::GB10 Blackwell": { outputTokS: 200, latency: 0.6 },
-  "Llama-3.1-8B::A10G": { outputTokS: 70, latency: 1.0 },
-  "Llama-3.1-8B::A100-40": { outputTokS: 110, latency: 0.8 },
-  "Llama-3.1-8B::H100": { outputTokS: 250, latency: 0.4 },
-  "Llama-3.1-8B::L40S": { outputTokS: 85, latency: 1.2 },
+  // Llama-3.1-8B (text-only LLM — no vision overhead)
+  "Llama-3.1-8B::GB10 Blackwell": { outputTokS: 90, latency: 0.7 },
+  "Llama-3.1-8B::A10G": { outputTokS: 50, latency: 1.2 },
+  "Llama-3.1-8B::A100-40": { outputTokS: 75, latency: 0.8 },
+  "Llama-3.1-8B::H100": { outputTokS: 130, latency: 0.5 },
+  "Llama-3.1-8B::L40S": { outputTokS: 60, latency: 1.0 },
 
-  // Llama-3.1-70B
-  "Llama-3.1-70B::A100-80": { outputTokS: 30, latency: 3.0 },
-  "Llama-3.1-70B::H100": { outputTokS: 60, latency: 1.5 },
+  // Llama-3.1-70B (INT4 quantized — text-only LLM)
+  "Llama-3.1-70B::A100-80": { outputTokS: 20, latency: 3.5 },
+  "Llama-3.1-70B::H100": { outputTokS: 40, latency: 1.8 },
 
-  // Mistral-7B
-  "Mistral-7B::GB10 Blackwell": { outputTokS: 210, latency: 0.5 },
-  "Mistral-7B::A10G": { outputTokS: 75, latency: 0.9 },
-  "Mistral-7B::A100-40": { outputTokS: 120, latency: 0.7 },
-  "Mistral-7B::H100": { outputTokS: 260, latency: 0.3 },
-  "Mistral-7B::L40S": { outputTokS: 90, latency: 1.0 },
+  // Mistral-7B (text-only LLM)
+  "Mistral-7B::GB10 Blackwell": { outputTokS: 95, latency: 0.6 },
+  "Mistral-7B::A10G": { outputTokS: 55, latency: 1.1 },
+  "Mistral-7B::A100-40": { outputTokS: 80, latency: 0.8 },
+  "Mistral-7B::H100": { outputTokS: 140, latency: 0.4 },
+  "Mistral-7B::L40S": { outputTokS: 65, latency: 0.9 },
 };
 
 /** Look up performance for a model+GPU combo. Returns undefined if no data. */
@@ -146,11 +151,11 @@ export const DEFAULT_STATE: ProjectState = {
       decisionPrompt:
         "You are a security system. Detect if any person has a hood up covering their head. If detected, set event_detected=true, severity=high.",
       estimatedFrequency: 2,
-      urgency: "high",
+      urgency: "medium",
     },
   ],
   cameras: {
-    total: 4,
+    total: 1,
     resolution: "1280x720",
     jpegQuality: 85,
     bitrateRtsp: 2.5,
@@ -159,22 +164,22 @@ export const DEFAULT_STATE: ProjectState = {
     eventsPerPrompt: 12,
   },
   pipeline: {
-    frameInterval: 2.0,
-    frameBatchSize: 3,
+    frameInterval: 3.0,
+    frameBatchSize: 5,
     frameBufferMaxSize: 10,
-    storiesBatchSize: 2,
+    storiesBatchSize: 3,
     storiesBufferMaxSize: 20,
   },
   models: {
     vlmModel: "Qwen3-VL-8B",
     llmModel: "Qwen3-VL-8B",
     vlmImageTokens: 550,
-    vlmOutputTokS: 150,
-    llmOutputTokS: 150,
-    vlmLatency: 1.5,
-    llmLatency: 1.5,
-    vlmVram: 16,
-    llmVram: 16,
+    vlmOutputTokS: 50,
+    llmOutputTokS: 50,
+    vlmLatency: 2.3,
+    llmLatency: 2.3,
+    vlmVram: 18,
+    llmVram: 18,
     manualOverride: false,
   },
   evidence: {
@@ -191,7 +196,7 @@ export const DEFAULT_STATE: ProjectState = {
       cpuCores: 10,
       gpuName: "NVIDIA GB10 Grace Blackwell",
       gpuVram: 128,
-      gpuOutputTokS: 150,
+      gpuOutputTokS: 50,
       ramGb: 128,
       unifiedMemory: true,
       storageGb: 2000,

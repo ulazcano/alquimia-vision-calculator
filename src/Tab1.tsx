@@ -167,7 +167,7 @@ export default function Tab1({ state, patch, infra }: Props) {
 
   if (models.vlmVram > 0) {
     const totalHwVram = state.hardware.reduce(
-      (s, h) => s + h.gpuVram * h.quantity,
+      (s, h) => s + (h.unifiedMemory ? h.ramGb : h.gpuVram) * h.quantity,
       0,
     );
     if (totalHwVram > 0 && models.vlmVram > totalHwVram)
@@ -175,6 +175,26 @@ export default function Tab1({ state, patch, infra }: Props) {
         level: "red",
         message: `Model requires ${models.vlmVram} GB VRAM but hardware provides only ${totalHwVram} GB.`,
       });
+  }
+
+  // Unified memory: check that total RAM (including vLLM) fits in the shared pool
+  const hasUnifiedMemory = state.hardware.some((h) => h.unifiedMemory);
+  if (hasUnifiedMemory) {
+    const unifiedPool = state.hardware.reduce(
+      (s, h) => s + (h.unifiedMemory ? h.ramGb * h.quantity : 0),
+      0,
+    );
+    if (unifiedPool > 0 && infra.totalRamGb > unifiedPool) {
+      alerts.push({
+        level: "red",
+        message: `Unified memory: total RAM required (${infra.totalRamGb} GB) exceeds the shared ${unifiedPool} GB pool (CPU + GPU share the same memory).`,
+      });
+    } else if (unifiedPool > 0 && infra.totalRamGb > unifiedPool * 0.85) {
+      alerts.push({
+        level: "yellow",
+        message: `Unified memory: RAM usage at ${Math.round((infra.totalRamGb / unifiedPool) * 100)}% of ${unifiedPool} GB shared pool. CPU and GPU compete for the same memory.`,
+      });
+    }
   }
 
   if (alerts.length === 0)
@@ -472,6 +492,7 @@ export default function Tab1({ state, patch, infra }: Props) {
             <InfoCard label="Tokens VLM/hour" value={fmt(infra.tokensVlmPerHour)} />
             <InfoCard label="Tokens LLM/hour" value={fmt(infra.tokensLlmPerHour)} />
             <InfoCard label="Estimated latency" value={`${infra.estimatedLatencySec}s`} />
+            <InfoCard label="Evidence clip size" value={`${infra.eventClipSizeMb} MB`} />
           </div>
         </div>
 
@@ -706,7 +727,7 @@ export default function Tab1({ state, patch, infra }: Props) {
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-4 text-sm">
+          <div className="grid grid-cols-4 gap-4 text-sm">
             <div>
               <span style={{ color: "var(--color-text-secondary)" }}>Required VLM req/s:</span>{" "}
               <span className="font-medium">{infra.rpsVlm}</span>
@@ -714,6 +735,10 @@ export default function Tab1({ state, patch, infra }: Props) {
             <div>
               <span style={{ color: "var(--color-text-secondary)" }}>Required LLM req/s:</span>{" "}
               <span className="font-medium">{infra.rpsLlm}</span>
+            </div>
+            <div>
+              <span style={{ color: "var(--color-text-secondary)" }}>GPU throughput (total):</span>{" "}
+              <span className="font-medium">{infra.gpuTotalTokS} tok/s</span>
             </div>
             <div>
               <span style={{ color: "var(--color-text-secondary)" }}>Max cameras supported:</span>{" "}

@@ -2,8 +2,6 @@ import type {
   ProjectState,
   InfraRequirements,
   CostBreakdown,
-  HardwareItem,
-  ExtraItem,
 } from "./types";
 
 const FRAME_SIZE_KB: Record<string, Record<number, number>> = {
@@ -68,14 +66,38 @@ export function calculateInfra(state: ProjectState): InfraRequirements {
   const tokPerSecPerCameraVlm = (vlmOutputTokensPerCall * promptGroups) / f;
   const tokPerSecPerCameraLlm = (llmOutputTokensPerCall * promptGroups) / (f * Bs);
   const tokPerSecPerCamera = tokPerSecPerCameraVlm + tokPerSecPerCameraLlm;
-  const totalGpuTokS = Math.min(models.vlmOutputTokS, models.llmOutputTokS) || models.vlmOutputTokS || models.llmOutputTokS;
+
+  // Aggregate GPU throughput: sum across all hardware appliances × their quantity.
+  // Each appliance contributes its gpuOutputTokS × quantity to the total GPU pool.
+  // Falls back to model-level throughput if no hardware declares GPU tok/s.
+  const hwGpuTokS = state.hardware.reduce((s, h) => s + h.gpuOutputTokS * h.quantity, 0);
+  // Fallback when no hardware declares GPU throughput: use the minimum of VLM/LLM
+  // model throughputs. This is conservative (underestimates capacity) which is safe
+  // for sizing. The GPU timeshares between VLM and LLM workloads; using min() means
+  // we assume the GPU can only sustain the slower model's rate. For unified models
+  // (ADR-008, same model for VLM+LLM), both values are equal so min = either.
+  const singleGpuTokS = Math.min(models.vlmOutputTokS, models.llmOutputTokS) || models.vlmOutputTokS || models.llmOutputTokS;
+  const totalGpuTokS = hwGpuTokS > 0 ? hwGpuTokS : singleGpuTokS;
+
   const maxCamerasGpuRaw = totalGpuTokS > 0 ? totalGpuTokS / tokPerSecPerCamera : 999;
   const maxCamerasGpu = Math.round(maxCamerasGpuRaw * 10) / 10;
   const gpuUtil = maxCamerasGpuRaw > 0 ? Math.round((N / maxCamerasGpuRaw) * 100) : (N > 0 ? 999 : 0);
 
   // --- Latency ---
-  // With multiple groups, latency increases: each group adds a VLM+LLM cycle
-  const latency = promptGroups * ((Bf * f) + (Bf * models.vlmLatency)) + (Bs * f) + models.llmLatency;
+  // Each VLM batch processes Bf frames and produces Bf stories.
+  // We need ceil(Bs/Bf) VLM batches to accumulate enough stories for the LLM.
+  // Each VLM batch takes: Bf*f (accumulation) + Bf*vlmLatency (sequential inference).
+  // With multiple prompt groups, each group adds a full VLM processing cycle per batch.
+  //
+  // Contention multiplier: at high GPU utilization, queueing increases inference latency.
+  // Linear ramp from 1.0x at ≤70% to ~2.5x at 100%. Only affects inference times,
+  // not frame/story accumulation times.
+  const rawUtil = maxCamerasGpuRaw > 0 ? N / maxCamerasGpuRaw : 0;
+  const contentionFactor = 1 + Math.max(0, (rawUtil - 0.7)) * 5;
+
+  const vlmBatchesForStories = Math.max(1, Math.ceil(Bs / Bf));
+  const vlmBatchTime = (Bf * f) + promptGroups * (Bf * models.vlmLatency * contentionFactor);
+  const latency = vlmBatchesForStories * vlmBatchTime + models.llmLatency * contentionFactor;
 
   // --- Engine RAM ---
   const frameBufferMb = N * (pipe.frameBufferMaxSize * S) / 1024;
@@ -97,7 +119,11 @@ export function calculateInfra(state: ProjectState): InfraRequirements {
   const postgresRamMb = Math.max(512, 256 + N * 16);
 
   // --- MinIO ---
-  const eventSizeMinioMb = 1.35;
+  // Evidence clip size derived from pre/post seconds and camera bitrate.
+  // clip_size_mb = (preSeconds + postSeconds) × bitrate_Mbps / 8
+  // Plus ~0.05 MB metadata (JSON detection result, thumbnails).
+  const clipDurationSec = ev.preSeconds + ev.postSeconds;
+  const eventSizeMinioMb = (clipDurationSec * cam.bitrateRtsp) / 8 + 0.05;
   const minioStorageGb =
     (N * eventRatePerCamera * general.operatingHours * 365 * general.retentionYears * eventSizeMinioMb) /
     1000;
@@ -116,7 +142,9 @@ export function calculateInfra(state: ProjectState): InfraRequirements {
   const vllmRamGb = Math.max(4, vllmVramGb > 0 ? vllmVramGb + 4 : 8);
 
   // --- Network ---
-  const bandwidthMbps = N * cam.bitrateRtsp * 2 + ev.concurrentViewers * 2;
+  // Ingress: N × bitrate (cameras→MediaMTX) + internal proxy: N × bitrate (MediaMTX→engine)
+  // Egress: viewers × bitrate (streamed at camera bitrate, no transcoding assumed)
+  const bandwidthMbps = N * cam.bitrateRtsp * 2 + ev.concurrentViewers * cam.bitrateRtsp;
 
   // --- Totals ---
   const totalCpu = engineCpu + bffCpu + 0.1 + postgresCpu + 0.5 + minioCpu + mediamtxCpu + vllmCpu;
@@ -158,11 +186,18 @@ export function calculateInfra(state: ProjectState): InfraRequirements {
     rpsVlm: Math.round(rpsVlm * 100) / 100,
     rpsLlm: Math.round(rpsLlm * 100) / 100,
     maxCamerasGpu,
+    gpuTotalTokS: Math.round(totalGpuTokS),
     gpuUtilizationPct: Math.round(gpuUtil),
     estimatedLatencySec: Math.round(latency * 10) / 10,
     eventRateTotal: Math.round(totalEventRate * 10) / 10,
     promptGroups,
     totalEvents,
+    vlmBatchesForStories,
+    eventClipSizeMb: Math.round(eventSizeMinioMb * 100) / 100,
+    vlmInputTokensPerCall,
+    vlmOutputTokensPerCall,
+    llmInputTokensPerCall,
+    llmOutputTokensPerCall,
   };
 }
 
@@ -200,12 +235,13 @@ export function calculateCosts(
   const tco3 = capexTotal + opexTotalMonth * horizonMonths3;
   const tco5 = capexTotal + opexTotalMonth * horizonMonths5;
 
+  const amortizationMonths = general.retentionYears * 12;
   const costPerCameraMonth =
-    N > 0 ? opexTotalMonth / N + capexTotal / horizonMonths3 / N : 0;
+    N > 0 ? opexTotalMonth / N + capexTotal / amortizationMonths / N : 0;
   const totalEventsMonth = infra.eventRateTotal * general.operatingHours * 30;
   const costPerEvent =
     totalEventsMonth > 0
-      ? (opexTotalMonth + capexTotal / horizonMonths3) / totalEventsMonth
+      ? (opexTotalMonth + capexTotal / amortizationMonths) / totalEventsMonth
       : 0;
 
   return {
@@ -233,10 +269,11 @@ export function calculateCloudCost(
   inputPerMTok: number,
   outputPerMTok: number,
 ): number {
-  const vlmInputTokensMonth = infra.callsVlmPerHour * (infra.tokensVlmPerHour / (infra.callsVlmPerHour || 1) - 115) * general.operatingHours * 30;
-  const vlmOutputTokensMonth = infra.callsVlmPerHour * 115 * general.operatingHours * 30;
-  const llmInputTokensMonth = infra.callsLlmPerHour * ((infra.tokensLlmPerHour / (infra.callsLlmPerHour || 1)) - 60) * general.operatingHours * 30;
-  const llmOutputTokensMonth = infra.callsLlmPerHour * 60 * general.operatingHours * 30;
+  const hoursMonth = general.operatingHours * 30;
+  const vlmInputTokensMonth = infra.callsVlmPerHour * infra.vlmInputTokensPerCall * hoursMonth;
+  const vlmOutputTokensMonth = infra.callsVlmPerHour * infra.vlmOutputTokensPerCall * hoursMonth;
+  const llmInputTokensMonth = infra.callsLlmPerHour * infra.llmInputTokensPerCall * hoursMonth;
+  const llmOutputTokensMonth = infra.callsLlmPerHour * infra.llmOutputTokensPerCall * hoursMonth;
 
   const totalInput = vlmInputTokensMonth + llmInputTokensMonth;
   const totalOutput = vlmOutputTokensMonth + llmOutputTokensMonth;

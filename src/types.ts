@@ -129,11 +129,18 @@ export interface InfraRequirements {
   rpsVlm: number;
   rpsLlm: number;
   maxCamerasGpu: number;
+  gpuTotalTokS: number;
   gpuUtilizationPct: number;
   estimatedLatencySec: number;
   eventRateTotal: number;
   promptGroups: number;
   totalEvents: number;
+  vlmBatchesForStories: number;
+  eventClipSizeMb: number;
+  vlmInputTokensPerCall: number;
+  vlmOutputTokensPerCall: number;
+  llmInputTokensPerCall: number;
+  llmOutputTokensPerCall: number;
 }
 
 export interface CostBreakdown {

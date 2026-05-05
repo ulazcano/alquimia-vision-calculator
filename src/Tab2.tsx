@@ -148,24 +148,32 @@ export default function Tab2({ state, patch, infra, costs }: Props) {
         </h3>
 
         {/* Validation badges */}
-        <div className="flex flex-wrap gap-3 mb-4">
-          <Badge
-            ok={totalHwCores >= infra.totalCpu}
-            label={`CPU: ${fmt(totalHwCores)} / ${fmt(Math.ceil(infra.totalCpu))} cores`}
-          />
-          <Badge
-            ok={totalHwRam >= infra.totalRamGb}
-            label={`RAM: ${fmt(totalHwRam)} / ${fmt(Math.ceil(infra.totalRamGb))} GB`}
-          />
-          <Badge
-            ok={totalHwStorage >= infra.totalStorageGb}
-            label={`Storage: ${fmt(totalHwStorage)} / ${fmt(Math.ceil(infra.totalStorageGb))} GB`}
-          />
-          <Badge
-            ok={totalHwVram >= infra.vllmVramGb}
-            label={`GPU VRAM: ${fmt(totalHwVram)} / ${fmt(Math.ceil(infra.vllmVramGb))} GB`}
-          />
-        </div>
+        {(() => {
+          const hasUnified = hardware.some((h) => h.unifiedMemory);
+          const ramLabel = hasUnified
+            ? `RAM (unified): ${fmt(totalHwRam)} / ${fmt(Math.ceil(infra.totalRamGb))} GB`
+            : `RAM: ${fmt(totalHwRam)} / ${fmt(Math.ceil(infra.totalRamGb))} GB`;
+          return (
+            <div className="flex flex-wrap gap-3 mb-4">
+              <Badge
+                ok={totalHwCores >= infra.totalCpu}
+                label={`CPU: ${fmt(totalHwCores)} / ${fmt(Math.ceil(infra.totalCpu))} cores`}
+              />
+              <Badge
+                ok={totalHwRam >= infra.totalRamGb}
+                label={ramLabel}
+              />
+              <Badge
+                ok={totalHwStorage >= infra.totalStorageGb}
+                label={`Storage: ${fmt(totalHwStorage)} / ${fmt(Math.ceil(infra.totalStorageGb))} GB`}
+              />
+              <Badge
+                ok={totalHwVram >= infra.vllmVramGb}
+                label={`GPU VRAM: ${fmt(totalHwVram)} / ${fmt(Math.ceil(infra.vllmVramGb))} GB`}
+              />
+            </div>
+          );
+        })()}
 
         {/* Hardware cards */}
         <div className="space-y-4">

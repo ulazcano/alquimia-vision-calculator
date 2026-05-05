@@ -206,15 +206,14 @@ export default function Tab3() {
           </div>
           <div className="ds-fblock">
             <div className="ds-flabel">Maximo de camaras soportadas por un GPU</div>
-            <div className="ds-math">{"\\[N_{\\max}^{\\text{vlm}} = \\frac{\\Theta_{\\text{gpu}} \\cdot f}{\\tau_{\\text{out}}^{\\text{vlm}}} = \\frac{\\Theta_{\\text{gpu}} \\cdot f}{115}\\]"}</div>
-            <div className="ds-math">{"\\[N_{\\max}^{\\text{llm}} = \\frac{\\Theta_{\\text{gpu}}^{\\text{llm}} \\cdot f \\cdot B_s}{\\tau_{\\text{out}}^{\\text{llm}}} = \\frac{\\Theta_{\\text{gpu}}^{\\text{llm}} \\cdot f \\cdot B_s}{60}\\]"}</div>
-            <div className="ds-math ds-math-hl">{"\\[\\boxed{N_{\\max} = \\min\\!\\left(N_{\\max}^{\\text{vlm}},\\; N_{\\max}^{\\text{llm}}\\right)}\\]"}</div>
+            <div className="ds-math">{"\\[\\text{tok/s/cam} = \\frac{115 \\times \\text{pg}}{f} + \\frac{60 \\times \\text{pg}}{f \\cdot B_s}\\]"}</div>
+            <div className="ds-math ds-math-hl">{"\\[\\boxed{N_{\\max} = \\frac{\\Theta_{\\text{gpu}}}{\\text{tok/s/cam}}}\\]"}</div>
             <div className="ds-legend">
-              <span>{"\\(N_{\\max}^{\\text{vlm}}\\)"}: Max cams (limite VLM)</span>
-              <span>{"\\(N_{\\max}^{\\text{llm}}\\)"}: Max cams (limite LLM)</span>
+              <span>{"\\(\\text{tok/s/cam}\\)"}: Demanda de tokens output/s por camara</span>
+              <span>{"\\(\\text{pg}\\)"}: Prompt groups ({"\\(\\lceil M / \\text{epp} \\rceil\\)"})</span>
               <span>{"\\(\\Theta_{\\text{gpu}}\\)"}: Throughput GPU (tok/s)</span>
-              <span>{"\\(\\tau_{\\text{out}}^{\\text{vlm}}\\)"}: Tokens output VLM/req (=115)</span>
-              <span>{"\\(\\tau_{\\text{out}}^{\\text{llm}}\\)"}: Tokens output LLM/req (=60)</span>
+              <span>{"\\(115\\)"}: Tokens output VLM/req</span>
+              <span>{"\\(60\\)"}: Tokens output LLM/req</span>
             </div>
           </div>
           <div className="ds-info ds-info-warn">
@@ -223,7 +222,7 @@ export default function Tab3() {
             <span className="ds-tag ds-tag-orange">Warning</span> 85–100% — sin margen &nbsp;
             <span className="ds-tag ds-tag-red">Error</span> {"> 100%"} — GPU insuficiente
           </div>
-          <div className="ds-info"><b>Supuestos:</b> VLM genera ~115 tokens output/req (descripcion). LLM genera ~60 tokens (decision JSON). GPU ejecuta VLM y LLM en secuencia sobre el mismo chip.</div>
+          <div className="ds-info"><b>Supuestos:</b> VLM genera ~115 tokens output/req (descripcion). LLM genera ~60 tokens (decision JSON). VLM y LLM comparten el mismo GPU, por lo que sus demandas de tokens se <b>suman</b> (no se toma el minimo).</div>
         </section>
 
         {/* ====== SLIDE 5: Tokens ====== */}
@@ -234,15 +233,16 @@ export default function Tab3() {
             <div>
               <div className="ds-fblock">
                 <div className="ds-flabel">Tokens VLM / hora / camara</div>
-                <div className="ds-math">{"\\[\\mathcal{T}_{\\text{vlm}} = \\frac{3600}{f}\\;\\bigl(\\underbrace{\\tau_{\\text{img}}}_{550} + \\underbrace{25}_{\\text{prompt}} + \\underbrace{\\tau_{\\text{out}}^{\\text{vlm}}}_{115}\\bigr)\\]"}</div>
+                <div className="ds-math">{"\\[\\mathcal{T}_{\\text{vlm}} = \\frac{3600}{f}\\;\\bigl(\\underbrace{\\tau_{\\text{img}}}_{550} + \\underbrace{25}_{\\text{prompt}} + \\underbrace{\\min(\\text{epp}, M) \\cdot 3}_{\\text{event ctx}} + \\underbrace{\\tau_{\\text{out}}^{\\text{vlm}}}_{115}\\bigr)\\]"}</div>
                 <div className="ds-legend">
                   <span>{"\\(\\mathcal{T}_{\\text{vlm}}\\)"}: Tokens VLM totales/hr/cam</span>
                   <span>{"\\(3600/f\\)"}: Frames capturados/hr</span>
                   <span>{"\\(\\tau_{\\text{img}}\\)"}: Tokens de imagen (=550 @720p)</span>
                   <span>{"\\(25\\)"}: Tokens system prompt</span>
+                  <span>{"\\(\\min(\\text{epp}, M) \\cdot 3\\)"}: Tokens de contexto de eventos (epp=12, M=total eventos)</span>
                   <span>{"\\(\\tau_{\\text{out}}^{\\text{vlm}}\\)"}: Tokens output (=115)</span>
                 </div>
-                <p className="ds-fnote">= 3600 req/hr × 690 tok/req = 2,484,000 tok/hr (con f=1s)</p>
+                <p className="ds-fnote">= 3600 req/hr × 693 tok/req = 2,494,800 tok/hr (con f=1s, 1 evento)</p>
               </div>
               <div className="ds-fblock ds-fblock-green">
                 <div className="ds-flabel ds-flabel-green">Tokens LLM / hora / camara</div>
@@ -266,10 +266,11 @@ export default function Tab3() {
               <h3 className="ds-h3" style={{marginTop:20}}>Composicion tokens VLM (por request)</h3>
               <table className="ds-table"><thead><tr><th>Componente</th><th>Tokens</th><th>%</th></tr></thead>
               <tbody>
-                <tr><td>Imagen (720p) {"\\(\\tau_{\\text{img}}\\)"}</td><td><code>550</code></td><td>79.7%</td></tr>
+                <tr><td>Imagen (720p) {"\\(\\tau_{\\text{img}}\\)"}</td><td><code>550</code></td><td>79.4%</td></tr>
                 <tr><td>System prompt</td><td><code>25</code></td><td>3.6%</td></tr>
-                <tr><td>Output {"\\(\\tau_{\\text{out}}^{\\text{vlm}}\\)"}</td><td><code>115</code></td><td>16.7%</td></tr>
-                <tr><td><b>Total por request</b></td><td><b><code>690</code></b></td><td>100%</td></tr>
+                <tr><td>Event context (1 evento)</td><td><code>3</code></td><td>0.4%</td></tr>
+                <tr><td>Output {"\\(\\tau_{\\text{out}}^{\\text{vlm}}\\)"}</td><td><code>115</code></td><td>16.6%</td></tr>
+                <tr><td><b>Total por request</b></td><td><b><code>693</code></b></td><td>100%</td></tr>
               </tbody></table>
             </div>
           </div>
@@ -291,9 +292,9 @@ export default function Tab3() {
             <div className="ds-card">
               <h4>MinIO (Evidencia)</h4>
               <p>Clips de eventos. Crece linealmente.</p>
-              <div className="ds-math">{"\\[S_{\\text{minio}} = N \\cdot E_{\\text{rate}} \\cdot T \\cdot 365 \\cdot Y \\cdot 1.35 \\;\\text{[MB]}\\]"}</div>
+              <div className="ds-math">{"\\[S_{\\text{minio}} = N \\cdot E_{\\text{rate}} \\cdot T \\cdot 365 \\cdot Y \\cdot \\underbrace{\\left(\\frac{(t_{\\text{pre}} + t_{\\text{post}}) \\cdot \\beta}{8} + 0.05\\right)}_{\\text{clip (MB)}} \\;\\text{[MB]}\\]"}</div>
               <div className="ds-legend-sm">
-                <span>{"\\(E_{\\text{rate}}\\)"}: Eventos/hr/cam</span> · <span>{"\\(T\\)"}: Hrs/dia</span> · <span>{"\\(Y\\)"}: Anios</span> · <span>{"\\(1.35\\)"}: MB por clip</span>
+                <span>{"\\(E_{\\text{rate}}\\)"}: Eventos/hr/cam</span> · <span>{"\\(T\\)"}: Hrs/dia</span> · <span>{"\\(Y\\)"}: Anios</span> · <span>{"\\(t_{\\text{pre/post}}\\)"}: Segundos pre/post evento</span> · <span>{"\\(\\beta\\)"}: Bitrate (Mbps)</span>
               </div>
             </div>
             <div className="ds-card">
@@ -306,7 +307,7 @@ export default function Tab3() {
             </div>
           </div>
           <div className="ds-info">
-            <b>Supuestos:</b> Clip de evidencia: <b>1.35 MB</b> (6 seg a ~1.8 Mbps). Registro PostgreSQL: <b>9.4 KB</b> (JSON + indices). MediaMTX es constante (rolling), los otros crecen con \(Y\).
+            <b>Supuestos:</b> Clip de evidencia: derivado de pre+post seconds y bitrate. Default: (3+3) × 2.5 / 8 + 0.05 = <b>1.93 MB</b>. Registro PostgreSQL: <b>9.4 KB</b> (JSON + indices). MediaMTX es constante (rolling), los otros crecen con \(Y\).
           </div>
         </section>
 
@@ -327,11 +328,11 @@ export default function Tab3() {
           </tbody></table>
           <div className="ds-fblock" style={{marginTop:16}}>
             <div className="ds-flabel">RAM del Engine — desglose de buffers</div>
-            <div className="ds-math">{"\\[\\text{RAM}_{\\text{engine}} = \\frac{N \\cdot \\Big(\\underbrace{B_f \\cdot S_f}_{\\text{frame buf}} + \\underbrace{20 \\cdot (S_f + 0.5\\,\\text{KB})}_{\\text{stories buf}} + \\underbrace{\\tfrac{30}{f} \\cdot S_f}_{\\text{recent frames}}\\Big)}{1024} + 200 \\;\\text{[MB]}\\]"}</div>
+            <div className="ds-math">{"\\[\\text{RAM}_{\\text{engine}} = \\frac{N \\cdot \\Big(\\underbrace{\\text{fbMax} \\cdot S_f}_{\\text{frame buf}} + \\underbrace{20 \\cdot (S_f + 0.5\\,\\text{KB})}_{\\text{stories buf}} + \\underbrace{\\tfrac{30}{f} \\cdot S_f}_{\\text{recent frames}}\\Big)}{1024} + 200 \\;\\text{[MB]}\\]"}</div>
             <div className="ds-legend">
               <span>{"\\(\\text{RAM}_{\\text{engine}}\\)"}: RAM total del engine (MB)</span>
-              <span>{"\\(B_f \\cdot S_f\\)"}: Frame buffer (pendientes de VLM)</span>
-              <span>{"\\(20 \\cdot (S_f + 0.5)\\)"}: Stories buffer + thumbnail</span>
+              <span>{"\\(\\text{fbMax}\\)"}: frameBufferMaxSize — capacidad del buffer (default 10), NO {"\\(B_f\\)"} (trigger del batch)</span>
+              <span>{"\\(20 \\cdot (S_f + 0.5)\\)"}: Stories buffer (frame representativo + metadata por story, ADR-005)</span>
               <span>{"\\(\\frac{30}{f} \\cdot S_f\\)"}: Recent frames (buffer 30s para clips)</span>
               <span>{"\\(S_f\\)"}: Tamano frame JPEG (KB)</span>
               <span>{"\\(200\\)"}: Overhead base del proceso (MB)</span>
@@ -345,18 +346,18 @@ export default function Tab3() {
           <p className="ds-desc">El bandwidth depende del ingreso de streams RTSP y el egreso hacia viewers.</p>
           <div className="ds-fblock ds-fblock-green">
             <div className="ds-flabel ds-flabel-green">Bandwidth Total</div>
-            <div className="ds-math">{"\\[\\text{BW}_{\\text{total}} = \\underbrace{N \\cdot \\beta \\cdot 2}_{\\text{ingreso RTSP}} + \\underbrace{V \\cdot 2.0}_{\\text{egreso viewers}} \\quad\\text{[Mbps]}\\]"}</div>
+            <div className="ds-math">{"\\[\\text{BW}_{\\text{total}} = \\underbrace{N \\cdot \\beta \\cdot 2}_{\\text{ingreso RTSP}} + \\underbrace{V \\cdot \\beta}_{\\text{egreso viewers}} \\quad\\text{[Mbps]}\\]"}</div>
             <div className="ds-legend">
               <span>{"\\(\\text{BW}_{\\text{total}}\\)"}: Ancho de banda total (Mbps)</span>
               <span>{"\\(\\beta\\)"}: Bitrate por camara (Mbps)</span>
-              <span>{"\\(\\times 2\\)"}: Factor de seguridad</span>
+              <span>{"\\(\\times 2\\)"}: Ingreso + proxy interno (cam→MediaMTX + MediaMTX→engine)</span>
               <span>{"\\(V\\)"}: Viewers simultaneos</span>
-              <span>{"\\(2.0\\)"}: Mbps por viewer</span>
+              <span>Viewers usan bitrate real de la camara (sin transcodificacion)</span>
             </div>
           </div>
           <div className="ds-2col">
             <div className="ds-info"><b>Bitrates tipicos:</b><br/>640×480: 1.0–1.5 Mbps<br/>1280×720: 2.0–3.0 Mbps<br/>1920×1080: 4.0–6.0 Mbps<br/><br/>Default: <b>2.5 Mbps</b></div>
-            <div className="ds-info ds-info-warn"><b>Alerta:</b> Si {"\\(\\text{BW} > 1000\\)"} Mbps → requiere <b>10GbE</b>.<br/><br/>Ejemplo: {"\\(40 \\times 2.5 \\times 2 + 2 \\times 2 = \\mathbf{204}\\)"} Mbps → 1GbE suficiente</div>
+            <div className="ds-info ds-info-warn"><b>Alerta:</b> Si {"\\(\\text{BW} > 1000\\)"} Mbps → requiere <b>10GbE</b>.<br/><br/>Ejemplo: {"\\(40 \\times 2.5 \\times 2 + 2 \\times 2.5 = \\mathbf{205}\\)"} Mbps → 1GbE suficiente</div>
           </div>
         </section>
 
@@ -366,24 +367,26 @@ export default function Tab3() {
           <p className="ds-desc">Latencia end-to-end desde el evento hasta la alerta.</p>
           <div className="ds-fblock ds-fblock-orange">
             <div className="ds-flabel ds-flabel-orange">Latencia de deteccion end-to-end</div>
-            <div className="ds-math">{"\\[\\mathcal{L} = \\underbrace{B_f \\cdot f}_{\\substack{\\text{acumul.}\\\\\\text{frames}}} + \\underbrace{B_f \\cdot T_{\\text{vlm}}}_{\\substack{\\text{proc.}\\\\\\text{VLM}}} + \\underbrace{B_s \\cdot f}_{\\substack{\\text{acumul.}\\\\\\text{stories}}} + \\underbrace{T_{\\text{llm}}}_{\\substack{\\text{proc.}\\\\\\text{LLM}}} \\;\\text{[s]}\\]"}</div>
+            <div className="ds-math">{"\\[\\text{vlmBatches} = \\max\\!\\left(1,\\; \\left\\lceil \\frac{B_s}{B_f} \\right\\rceil\\right)\\]"}</div>
+            <div className="ds-math">{"\\[\\text{vlmBatchTime} = \\underbrace{B_f \\cdot f}_{\\text{acumul. frames}} + \\underbrace{\\text{pg} \\cdot B_f \\cdot T_{\\text{vlm}}}_{\\text{proc. VLM}}\\]"}</div>
+            <div className="ds-math ds-math-hl">{"\\[\\boxed{\\mathcal{L} = \\text{vlmBatches} \\times \\text{vlmBatchTime} + T_{\\text{llm}}}\\]"}</div>
             <div className="ds-legend">
               <span>{"\\(\\mathcal{L}\\)"}: Latencia total (s)</span>
-              <span>{"\\(B_f \\cdot f\\)"}: Tiempo llenando frame buffer</span>
-              <span>{"\\(B_f \\cdot T_{\\text{vlm}}\\)"}: Procesamiento VLM</span>
-              <span>{"\\(B_s \\cdot f\\)"}: Tiempo llenando stories buffer</span>
-              <span>{"\\(T_{\\text{llm}}\\)"}: Latencia LLM (s)</span>
+              <span>{"\\(\\text{vlmBatches}\\)"}: Batches VLM necesarios para acumular {"\\(B_s\\)"} stories</span>
+              <span>{"\\(\\text{pg}\\)"}: Prompt groups (multiplica procesamiento VLM)</span>
+              <span>{"\\(T_{\\text{vlm}}, T_{\\text{llm}}\\)"}: Latencia media por request (s)</span>
             </div>
           </div>
           <table className="ds-table" style={{marginTop:16}}><thead><tr><th>Componente</th><th>Calculo</th><th>Tiempo</th></tr></thead>
           <tbody>
-            <tr><td>Acumulacion frames</td><td>{"\\(B_f \\cdot f = 10 \\times 1\\)"}</td><td>10.0 s</td></tr>
-            <tr><td>Procesamiento VLM</td><td>{"\\(T_{\\text{vlm}}\\)"}</td><td>3.0 s</td></tr>
-            <tr><td>Acumulacion stories</td><td>{"\\(B_s \\cdot f = 5 \\times 1\\)"}</td><td>5.0 s</td></tr>
-            <tr><td>Procesamiento LLM</td><td>{"\\(T_{\\text{llm}}\\)"}</td><td>2.0 s</td></tr>
-            <tr><td><b>Total</b></td><td>{"\\(\\mathcal{L}\\)"}</td><td><b>~20 s</b></td></tr>
+            <tr><td>vlmBatches</td><td>{"\\(\\max(1, \\lceil 3/5 \\rceil) = 1\\)"}</td><td>—</td></tr>
+            <tr><td>Acumulacion frames</td><td>{"\\(B_f \\cdot f = 5 \\times 3\\)"}</td><td>15.0 s</td></tr>
+            <tr><td>Procesamiento VLM</td><td>{"\\(1 \\times 5 \\times 2.3\\)"}</td><td>11.5 s</td></tr>
+            <tr><td>vlmBatchTime</td><td>{"\\(15.0 + 11.5\\)"}</td><td>26.5 s</td></tr>
+            <tr><td>Procesamiento LLM</td><td>{"\\(T_{\\text{llm}}\\)"}</td><td>2.3 s</td></tr>
+            <tr><td><b>Total</b></td><td>{"\\(1 \\times 26.5 + 2.3\\)"}</td><td><b>~28.8 s</b></td></tr>
           </tbody></table>
-          <div className="ds-info"><b>Supuesto:</b> {"\\(T_{\\text{vlm}} = 3.0\\)"}s y {"\\(T_{\\text{llm}} = 2.0\\)"}s son defaults basados en benchmarks de Qwen3-VL-8B en A10G.</div>
+          <div className="ds-info"><b>Supuesto:</b> {"\\(T_{\\text{vlm}} = 2.3\\)"}s y {"\\(T_{\\text{llm}} = 2.3\\)"}s son defaults basados en benchmarks de Qwen3-VL-8B en GB10 Blackwell. Ejemplo con defaults: {"\\(f{=}3, B_f{=}5, B_s{=}3, \\text{pg}{=}1\\)"}.</div>
         </section>
 
         {/* ====== SLIDE 10: Urgencia ====== */}
@@ -399,8 +402,8 @@ export default function Tab3() {
           </tbody></table>
           <div className="ds-info ds-info-ok"><b>Tradeoff:</b> Carga GPU escala como {"\\(1/f\\)"}. Urgencia "Critica" genera <b>5×</b> mas requests/s que "Baja", reduciendo {"\\(N_{\\max}\\)"} dramaticamente.</div>
           <div className="ds-2col" style={{marginTop:16}}>
-            <div className="ds-card" style={{textAlign:"center"}}><h4>Urgencia Critica</h4><p style={{fontSize:11}}>{"\\(f{=}1,\\; B_f{=}1,\\; B_s{=}1\\)"}</p><div className="ds-big-num ds-big-red">~6 cams</div><p style={{fontSize:11,opacity:.6}}>{"\\(N_{\\max}\\)"} en GB10 @ 45 tok/s</p></div>
-            <div className="ds-card" style={{textAlign:"center"}}><h4>Urgencia Baja</h4><p style={{fontSize:11}}>{"\\(f{=}5,\\; B_f{=}10,\\; B_s{=}5\\)"}</p><div className="ds-big-num ds-big-green">~20 cams</div><p style={{fontSize:11,opacity:.6}}>{"\\(N_{\\max}\\)"} en GB10 @ 45 tok/s</p></div>
+            <div className="ds-card" style={{textAlign:"center"}}><h4>Urgencia Critica</h4><p style={{fontSize:11}}>{"\\(f{=}1,\\; B_f{=}1,\\; B_s{=}1\\)"}</p><div className="ds-big-num ds-big-red">~0.3 cams</div><p style={{fontSize:11,opacity:.6}}>{"\\(N_{\\max}\\)"} en 1× GX10 @ 50 tok/s (requiere ~4 GX10)</p></div>
+            <div className="ds-card" style={{textAlign:"center"}}><h4>Urgencia Baja</h4><p style={{fontSize:11}}>{"\\(f{=}5,\\; B_f{=}10,\\; B_s{=}5\\)"}</p><div className="ds-big-num ds-big-green">~2.0 cams</div><p style={{fontSize:11,opacity:.6}}>{"\\(N_{\\max}\\)"} en 1× GX10 @ 50 tok/s</p></div>
           </div>
         </section>
 
@@ -446,10 +449,10 @@ export default function Tab3() {
               <h3 className="ds-h3">Modelos de IA soportados</h3>
               <table className="ds-table"><thead><tr><th>Modelo</th><th>Tipo</th><th>{"\\(\\Theta\\)"} A10G</th><th>{"\\(\\Theta\\)"} GB10*</th><th>VRAM</th></tr></thead>
               <tbody>
-                <tr><td><b>Qwen3-VL-8B</b></td><td>VLM+LLM</td><td>30</td><td>45</td><td>16 GB</td></tr>
-                <tr><td><b>Qwen2.5-VL-7B</b></td><td>VLM+LLM</td><td>35</td><td>50</td><td>14 GB</td></tr>
-                <tr><td><b>LLaVA-1.6-13B</b></td><td>VLM</td><td>20</td><td>30</td><td>26 GB</td></tr>
-                <tr><td><b>Llama-3-8B</b></td><td>LLM only</td><td>50</td><td>70</td><td>16 GB</td></tr>
+                <tr><td><b>Qwen3-VL-8B</b></td><td>VLM+LLM</td><td>25</td><td>50</td><td>18 GB</td></tr>
+                <tr><td><b>Qwen2.5-VL-7B</b></td><td>VLM+LLM</td><td>28</td><td>55</td><td>16 GB</td></tr>
+                <tr><td><b>LLaVA-1.6-13B</b></td><td>VLM</td><td>—</td><td>35</td><td>28 GB</td></tr>
+                <tr><td><b>Llama-3.1-8B</b></td><td>LLM only</td><td>50</td><td>90</td><td>18 GB</td></tr>
               </tbody></table>
               <p style={{fontSize:11,opacity:.5,marginTop:4}}>* Valores estimados para GB10 — pendientes de validacion.</p>
               <div className="ds-info" style={{marginTop:12}}><b>Memoria unificada:</b> 128 GB compartidos CPU+GPU. Si el modelo usa 16 GB VRAM, quedan 112 GB para buffers.</div>
@@ -562,17 +565,17 @@ export default function Tab3() {
           <p className="ds-desc">Referencia rapida del motor de calculo.</p>
           <table className="ds-table"><thead><tr><th>Dimension</th><th>Formula</th><th>Unidad</th></tr></thead>
           <tbody>
-            <tr><td><b>Tokens VLM/hr/cam</b></td><td>{"\\(\\frac{3600}{f}(\\tau_{\\text{img}} + 25 + \\tau_{\\text{out}}^{\\text{vlm}})\\)"}</td><td>tokens</td></tr>
+            <tr><td><b>Tokens VLM/hr/cam</b></td><td>{"\\(\\frac{3600}{f}(\\tau_{\\text{img}} + 25 + \\min(\\text{epp},M){\\cdot}3 + \\tau_{\\text{out}}^{\\text{vlm}})\\)"}</td><td>tokens</td></tr>
             <tr><td><b>Tokens LLM/hr/cam</b></td><td>{"\\(\\frac{3600}{f \\cdot B_s}(B_s \\cdot 110 + 175 + \\tau_{\\text{out}}^{\\text{llm}})\\)"}</td><td>tokens</td></tr>
             <tr><td><b>Engine CPU</b></td><td>{"\\(\\max(2, \\lceil N/8 \\rceil)\\)"}</td><td>cores</td></tr>
-            <tr><td><b>Engine RAM</b></td><td>{"\\(\\frac{N(B_f S_f + 20(S_f{+}0.5) + \\frac{30}{f}S_f)}{1024} + 200\\)"}</td><td>MB</td></tr>
+            <tr><td><b>Engine RAM</b></td><td>{"\\(\\frac{N(\\text{fbMax}{\\cdot}S_f + 20(S_f{+}0.5) + \\frac{30}{f}S_f)}{1024} + 200\\)"}</td><td>MB</td></tr>
             <tr><td><b>MediaMTX Storage</b></td><td>{"\\(\\frac{N \\cdot \\beta \\cdot r_{\\min} \\cdot 60}{8}\\)"}</td><td>MB</td></tr>
             <tr><td><b>MediaMTX RAM</b></td><td>{"\\(N \\times 16 + 128\\)"}</td><td>MB</td></tr>
-            <tr><td><b>MinIO Storage</b></td><td>{"\\(N \\cdot E_{\\text{rate}} \\cdot T \\cdot 365 \\cdot Y \\cdot 1.35\\)"}</td><td>MB</td></tr>
+            <tr><td><b>MinIO Storage</b></td><td>{"\\(N \\cdot E_{\\text{rate}} \\cdot T \\cdot 365 \\cdot Y \\cdot \\frac{(t_{\\text{pre}}{+}t_{\\text{post}})\\beta}{8}\\)"}</td><td>MB</td></tr>
             <tr><td><b>PostgreSQL Storage</b></td><td>{"\\(N \\cdot E_{\\text{rate}} \\cdot T \\cdot 365 \\cdot Y \\cdot 9.4\\)"}</td><td>KB</td></tr>
-            <tr><td><b>Bandwidth</b></td><td>{"\\(N \\cdot \\beta \\cdot 2 + V \\cdot 2.0\\)"}</td><td>Mbps</td></tr>
-            <tr><td><b>Max Camaras GPU</b></td><td>{"\\(\\min(\\frac{\\Theta \\cdot f}{115},\\;\\frac{\\Theta^{\\text{llm}} \\cdot f \\cdot B_s}{60})\\)"}</td><td>camaras</td></tr>
-            <tr><td><b>Latencia</b></td><td>{"\\(B_f f + B_f T_{\\text{vlm}} + B_s f + T_{\\text{llm}}\\)"}</td><td>s</td></tr>
+            <tr><td><b>Bandwidth</b></td><td>{"\\(N \\cdot \\beta \\cdot 2 + V \\cdot \\beta\\)"}</td><td>Mbps</td></tr>
+            <tr><td><b>Max Camaras GPU</b></td><td>{"\\(\\frac{\\Theta}{\\frac{115 \\cdot \\text{pg}}{f} + \\frac{60 \\cdot \\text{pg}}{f \\cdot B_s}}\\)"}</td><td>camaras</td></tr>
+            <tr><td><b>Latencia</b></td><td>{"\\(\\lceil B_s/B_f \\rceil \\cdot (B_f f + \\text{pg} \\cdot B_f T_{\\text{vlm}}) + T_{\\text{llm}}\\)"}</td><td>s</td></tr>
             <tr><td><b>Energia/mes</b></td><td>{"\\(\\frac{W \\cdot h \\cdot 30}{1000} \\cdot \\text{PUE} \\cdot p_{\\text{kWh}}\\)"}</td><td>USD</td></tr>
             <tr><td><b>Costo Cloud/mes</b></td><td>{"\\((\\mathcal{T}_{\\text{vlm}} + \\mathcal{T}_{\\text{llm}}) \\cdot N \\cdot T \\cdot 30 \\cdot p_{\\text{tok}}\\)"}</td><td>USD</td></tr>
             <tr><td><b>Break-even</b></td><td>{"\\(\\frac{\\text{CAPEX}}{C_{\\text{cloud}}^{\\text{mes}} - \\text{OPEX}}\\)"}</td><td>meses</td></tr>
